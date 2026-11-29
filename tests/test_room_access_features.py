@@ -5,7 +5,7 @@ import pytest
 
 @pytest.fixture
 def feats(load_addon_module):
-    return load_addon_module("ajnetweb_sharing", "features")
+    return load_addon_module("ajnetweb_sharing", "panel_features")
 
 
 def test_clean_keeps_only_valid_values(feats):
@@ -28,7 +28,12 @@ def test_user_entry_shapes(feats):
 @pytest.fixture
 def server(load_addon_module, monkeypatch, tmp_path):
     monkeypatch.setenv("SUPERVISOR_TOKEN", "test")
+    import os
+    real_makedirs = os.makedirs                      # the server creates /data/sharing on import (CI has no /data)
+    monkeypatch.setattr(os, "makedirs", lambda p, *a, **k: real_makedirs(
+        str(tmp_path / str(p).lstrip("/")) if str(p).startswith("/data") else p, *a, **k))
     srv = load_addon_module("ajnetweb_sharing", "server")
+    monkeypatch.setattr(os, "makedirs", real_makedirs)
     monkeypatch.setattr(srv, "refresh_ha_metadata", lambda force=False: None)
     monkeypatch.setattr(srv, "_ha_cache", {
         "users": [{"id": "u_panel", "is_admin": False}, {"id": "u_kid", "is_admin": False},

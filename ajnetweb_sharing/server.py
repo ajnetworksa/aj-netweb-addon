@@ -19,7 +19,7 @@ from socketserver import ThreadingMixIn
 from threading import Lock
 
 import ajn_license
-import features as panel_features
+import panel_features
 
 LICENSE = ajn_license.License("sharing", "AJ Netweb Room & Guest Pass Studio")
 
@@ -507,7 +507,7 @@ ACCESS_SENSOR = "sensor.ajnetweb_room_access"
 def publish_room_access() -> dict:
     """
     Publish the room matrix for the AJ Netweb dashboard: sensor.ajnetweb_room_access, attribute
-    users = {user_id: {"areas": [...], "home": area_id, "features": {...}}} (features: see features.py, C2/O12). The dashboard strategy reads it in each
+    users = {user_id: {"areas": [...], "home": area_id, "features": {...}}} (features: see panel_features.py, C2/O12). The dashboard strategy reads it in each
     user's browser and builds a dashboard with only that user's rooms (a wall tablet's own room first).
     Only non-admin users with rooms or features set are listed; everyone else sees the whole home (no "areas" =
     whole home, missing feature keys = the defaults in INTEGRATION.md C2).
