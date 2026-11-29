@@ -126,7 +126,7 @@ The add-on features an automated, zero-maintenance notification system modeled a
   - `🔓 Unlock Main Gate`: Instantly opens relay 1 right from your lock screen.
   - `🔓 Unlock Pedestrian Door`: Instantly opens relay 2.
   - `📹 View Live Camera`: Deep-links directly to the Door Station video feed.
-- **Live Visitor Photo Attached**: High-resolution snapshot preview is mirrored to Home Assistant's local web server (`/local/ajnetweb_intercom/latest_ring.jpg`) and attached directly to the push notification.
+- **Live Visitor Photo Attached**: the snapshot is copied to Home Assistant's `/local/ajnetweb_intercom/` folder under a random name (the last 20 are kept) and attached to the push notification. Note: Home Assistant serves `/local/` without a login, so anyone who is given such a link can open that picture.
 - **Critical Audio Chime**: Bypasses silent switches and Do Not Disturb on iOS and Android so you never miss a visitor.
 - **Zero YAML Automations Required**: A built-in Home Assistant WebSocket listener intercepts lock-screen action button taps (`mobile_app_notification_action`) and fires the door relay automatically.
 
@@ -134,15 +134,20 @@ The add-on features an automated, zero-maintenance notification system modeled a
 
 ## Home Assistant Automations & REST Integration (Optional)
 
-### 1. Trigger Door Unlock via HTTP GET
+### 1. Open a door from an automation
+Press the door's helper - it works for every user, Alexa and automations, and Room Access decides which wall
+panels may use it:
+```yaml
+action: input_button.press
+target:
+  entity_id: input_button.ajnetweb_open_door_1   # _2 = second door
+```
+Advanced: Home Assistant itself (same machine) may also call the add-on directly. Port 8091 answers only Home
+Assistant and the sidebar - every other device on the network gets "403":
 ```yaml
 rest_command:
   unlock_main_gate:
-    url: "http://127.0.0.1:8097/api/unlock?door=1"
-    method: GET
-
-  unlock_pedestrian_door:
-    url: "http://127.0.0.1:8097/api/unlock?door=2"
+    url: "http://127.0.0.1:8091/api/unlock?door=1"
     method: GET
 ```
 
@@ -155,7 +160,12 @@ rest_command:
 - The camera shown is the add-on option `doorbell_camera_entity`, else the first door-like camera.
 - Who sees the popup: Dashboard Studio → Design → Kiosk & menu → *Doorbell popup*.
 
-### 3. Native Event Bus Hooks
+### 3. Last visitors (wall panels)
+`sensor.ajnetweb_doorbell` carries `last_visitors`: the last 10 rings, newest first, each `{at, station, snapshot}`.
+Every Home Assistant user can read it, so AJ wall panels show who rang without an admin login. No door codes or PINs
+are ever in it.
+
+### 4. Native Event Bus Hooks
 - `ajnetweb_doorbell_ring`: Dispatched on doorbell button press (ideal for smart speaker chimes or flashing smart lights).
 - `ajnetweb_door_unlocked`: Dispatched on electric strike release with door ID, label, and trigger source.
 

@@ -1,0 +1,56 @@
+"""Room Access: per-panel features in sensor.ajnetweb_room_access (INTEGRATION.md C2 addition, O12)."""
+
+import pytest
+
+
+@pytest.fixture
+def feats(load_addon_module):
+    return load_addon_module("ajnetweb_sharing", "features")
+
+
+def test_clean_keeps_only_valid_values(feats):
+    raw = {"cameras": ["camera.gate", "camera.gate", "camera.BAD", "sensor.x", 5], "door_station": True,
+           "open_doors": [1, 2, 3, "1", True], "intercom": "yes", "notifications": "rooms", "pin": "1234"}
+    assert feats.clean(raw) == {"cameras": ["camera.gate"], "door_station": True, "open_doors": [1, 2],
+                                "notifications": "rooms"}
+    assert feats.clean({"cameras": "all", "intercom": False, "open_doors": []}) == {
+        "cameras": "all", "intercom": False, "open_doors": []}
+    assert feats.clean({"cameras": "everything", "notifications": "some"}) == {}
+    assert feats.clean("junk") == {} and feats.clean(None) == {}
+
+
+def test_user_entry_shapes(feats):
+    assert feats.user_entry([], None, {}) is None                                  # whole home, defaults
+    assert feats.user_entry(["majlis"], "majlis", {}) == {"areas": ["majlis"], "home": "majlis"}
+    assert feats.user_entry([], None, {"cameras": "none"}) == {"features": {"cameras": "none"}}   # no "areas" key
+
+
+@pytest.fixture
+def server(load_addon_module, monkeypatch, tmp_path):
+    monkeypatch.setenv("SUPERVISOR_TOKEN", "test")
+    srv = load_addon_module("ajnetweb_sharing", "server")
+    monkeypatch.setattr(srv, "refresh_ha_metadata", lambda force=False: None)
+    monkeypatch.setattr(srv, "_ha_cache", {
+        "users": [{"id": "u_panel", "is_admin": False}, {"id": "u_kid", "is_admin": False},
+                  {"id": "u_admin", "is_admin": True}, {"id": "u_plain", "is_admin": False}],
+        "areas": [{"area_id": "majlis"}, {"area_id": "kitchen"}], "states": {}, "last_fetched": 1e18})
+    sent = {}
+    monkeypatch.setattr(srv, "ha_rest_call", lambda path, method="GET", data=None: sent.update(path=path, data=data) or {})
+    return srv, sent
+
+
+def test_publish_adds_features_without_breaking_rooms(server, monkeypatch):
+    srv, sent = server
+    monkeypatch.setattr(srv, "load_user_permissions", lambda: {
+        "u_panel": {"allowed_areas": ["majlis"], "home_area": "majlis",
+                    "features": {"cameras": "rooms", "open_doors": [1], "door_station": True}},
+        "u_kid": {"allowed_areas": [], "features": {"cameras": "none", "notifications": "none"}},
+        "u_admin": {"allowed_areas": ["kitchen"], "features": {"cameras": "none"}},
+        "u_plain": {"allowed_areas": ["gone_area"]}})
+    res = srv.publish_room_access()
+    users = sent["data"]["attributes"]["users"]
+    assert users == {
+        "u_panel": {"areas": ["majlis"], "home": "majlis",
+                    "features": {"cameras": "rooms", "door_station": True, "open_doors": [1]}},
+        "u_kid": {"features": {"cameras": "none", "notifications": "none"}}}   # whole home, but no cameras
+    assert res["restricted_users"] == 2 and sent["data"]["state"] == "2"

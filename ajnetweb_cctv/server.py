@@ -59,6 +59,7 @@ import base64
 import socket
 
 import ajn_license
+import ha_cameras
 
 LICENSE = ajn_license.License("cctv", "AJ Netweb CCTV & NVR Studio")
 
@@ -236,6 +237,7 @@ def save_devices(devs: list):
     except Exception as e:
         log.error("Could not write devices.json: %s", e)
     init_all_devices(devs)
+    sync_ha_cameras(delay=3)
 
 
 def _connect_single_device(dev: dict):
@@ -372,6 +374,81 @@ def init_all_devices(devs: list = None):
         log.info("Initialized %d surveillance devices with %d total camera channels.", len(new_clients), len(new_channel_map) // 2 or len(new_channel_map))
 
 
+def channel_list() -> list:
+    """One entry per channel (unique_id, display name) - the same names /api/channels shows."""
+    with _state_lock:
+        seen, out = set(), []
+        for m in _channel_map.values():
+            if m["unique_id"] in seen:
+                continue
+            seen.add(m["unique_id"])
+            name = f"{m['device_name']} · {m['channel_name']}" if len(_devices_list) > 1 else m["channel_name"]
+            out.append({"unique_id": m["unique_id"], "name": name})
+    return out
+
+
+def ha_rest(method: str, path: str, body=None):
+    """Home Assistant REST through the Supervisor proxy (path after /api). JSON result, or None on failure."""
+    tok = os.environ.get("SUPERVISOR_TOKEN")
+    if not tok:
+        return None
+    import urllib.request
+    req = urllib.request.Request(f"http://supervisor/core/api{path}", method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+            return json.loads(raw) if raw else {}
+    except Exception as e:  # noqa: BLE001
+        log.debug("HA %s %s failed: %s", method, path, e)
+        return None
+
+
+def ha_ws(command: str, **params):
+    """One Home Assistant websocket command through the Supervisor proxy (result, or None)."""
+    tok = os.environ.get("SUPERVISOR_TOKEN")
+    if not tok:
+        return None
+    try:
+        import websocket
+        ws = websocket.create_connection("ws://supervisor/core/websocket", timeout=10)
+        try:
+            if json.loads(ws.recv()).get("type") == "auth_required":
+                ws.send(json.dumps({"type": "auth", "access_token": tok}))
+                if json.loads(ws.recv()).get("type") != "auth_ok":
+                    return None
+            ws.send(json.dumps(dict(id=1, type=command, **params)))
+            while True:
+                r = json.loads(ws.recv())
+                if r.get("id") == 1 and r.get("type") == "result":
+                    return r.get("result") if r.get("success") else None
+        finally:
+            ws.close()
+    except Exception as e:  # noqa: BLE001
+        log.debug("HA WS %s failed: %s", command, e)
+        return None
+
+
+_cam_sync_lock = Lock()
+
+
+def sync_ha_cameras(delay: float = 0):
+    """Camera entities for panels and phones (option ha_camera_entities, INTEGRATION.md C12). Runs in the
+    background: HA's MJPEG setup test calls back into this server, so it must already be answering."""
+    def run():
+        if delay:
+            time.sleep(delay)
+        with _cam_sync_lock:
+            enabled = bool(_config_cache.get("ha_camera_entities", False))
+            try:
+                ha_cameras.sync(channel_list(), enabled, ha_rest, ha_ws, PORT)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Camera entity sync failed: %s", e)
+    import threading
+    threading.Thread(target=run, daemon=True, name="ha-cameras").start()
+
+
 def resolve_channel(cid_raw):
     """Resolve channel ID (int or str) to (client, dev_cid, brand, info)."""
     with _state_lock:
@@ -398,6 +475,7 @@ def init_client(cfg: dict = None):
             cfg = load_config()
         _config_cache = cfg
     init_all_devices()
+    sync_ha_cameras(delay=10)   # also after devices were added or removed in the studio
 
 
 class CCTVRequestHandler(SimpleHTTPRequestHandler):

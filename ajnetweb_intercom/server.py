@@ -574,12 +574,42 @@ def notify_homeassistant_event(event_name: str, data: dict):
         log.debug("HA event trigger failed: %s", e)
 
 
+LAST_VISITORS_FILE = "/data/intercom/last_visitors.json"
+
+
+def _load_last_visitors() -> list:
+    try:
+        with open(LAST_VISITORS_FILE, encoding="utf-8") as f:
+            return doorbell.clean_visitors(json.load(f))
+    except (OSError, ValueError):
+        return []
+
+
+_last_visitors = _load_last_visitors()
+
+
+def remember_visitor(snapshot: str = None, station: str = None):
+    """Add a ring to last_visitors (C13) and keep it across restarts."""
+    global _last_visitors
+    with _state_lock:
+        _last_visitors = doorbell.add_visitor(_last_visitors, datetime.now(timezone.utc), station, snapshot)
+        data = list(_last_visitors)
+    try:
+        tmp = LAST_VISITORS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(tmp, LAST_VISITORS_FILE)
+    except OSError as e:
+        log.warning("Could not save last visitors: %s", e)
+
+
 def publish_doorbell(ringing: bool, snapshot: str = None, camera: str = None, station: str = None):
     """sensor.ajnetweb_doorbell for the dashboard popup (see doorbell.py)."""
     sup_token = os.environ.get("SUPERVISOR_TOKEN")
     if not sup_token:
         return
-    body = doorbell.sensor_payload(dict(_config_cache), ringing, snapshot, camera, station)
+    body = doorbell.sensor_payload(dict(_config_cache), ringing, snapshot, camera, station,
+                                   last_visitors=list(_last_visitors))
     try:
         import urllib.request
         req = urllib.request.Request(f"http://supervisor/core/api/states/{doorbell.SENSOR}",
@@ -1005,6 +1035,7 @@ def on_door_event(event_info: dict):
         # dashboard popup on wall panels and phones (sensor.ajnetweb_doorbell), closes by itself
         _ring_seq += 1
         cams = doorbell_camera_candidates()
+        remember_visitor(snapshot_filename, event_info.get("station"))
         publish_doorbell(True, snapshot_filename, cams[0] if cams else None, event_info.get("station"))
         threading.Timer(doorbell.RING_SHOW_SEC, _end_ring, args=(_ring_seq,)).start()
 

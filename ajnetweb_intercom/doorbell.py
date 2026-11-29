@@ -6,12 +6,16 @@ can show a ring, and how a tap on "Open" comes back.
   user can read states (custom events can only be subscribed to by admins), so the dashboard watches this.
 - input_button.ajnetweb_open_door_<n>: one helper per door. Any user may press a helper; the add-on sees
   the press (call_service event) and opens that door. Works from the popup, a tile, Alexa or automations.
+- attribute last_visitors (INTEGRATION.md C13): the last LAST_VISITORS_MAX rings, newest first, as
+  {at, station, snapshot} - readable by every user, so wall panels can show "who rang" without an admin token.
+  No door codes, card numbers or PINs ever go into it.
 """
 from datetime import datetime, timezone
 
 SENSOR = "sensor.ajnetweb_doorbell"
 RING_SHOW_SEC = 60
 DOORS = (1, 2)
+LAST_VISITORS_MAX = 10
 
 
 def button_id(door: int) -> str:
@@ -27,8 +31,27 @@ def door_names(cfg: dict) -> dict:
     return out
 
 
+def add_visitor(visitors: list, at: datetime, station: str = None, snapshot: str = None) -> list:
+    """New last_visitors list with this ring on top (max LAST_VISITORS_MAX)."""
+    item = {"at": at.isoformat(), "station": station or None,
+            "snapshot": f"/local/ajnetweb_intercom/{snapshot}" if snapshot else None}
+    return ([item] + [v for v in (visitors or []) if isinstance(v, dict)])[:LAST_VISITORS_MAX]
+
+
+def clean_visitors(raw) -> list:
+    """last_visitors read back from disk: only the three public fields, newest first, capped."""
+    out = []
+    for v in raw if isinstance(raw, list) else []:
+        if isinstance(v, dict) and isinstance(v.get("at"), str):
+            snap = v.get("snapshot")
+            out.append({"at": v["at"][:40], "station": (str(v["station"])[:80] if v.get("station") else None),
+                        "snapshot": snap if isinstance(snap, str) and snap.startswith("/local/ajnetweb_intercom/")
+                        else None})
+    return out[:LAST_VISITORS_MAX]
+
+
 def sensor_payload(cfg: dict, ringing: bool, snapshot: str = None, camera: str = None,
-                   station: str = None, now: datetime = None) -> dict:
+                   station: str = None, now: datetime = None, last_visitors: list = None) -> dict:
     """Body for POST /api/states/sensor.ajnetweb_doorbell."""
     now = now or datetime.now(timezone.utc)
     attrs = {
@@ -37,6 +60,7 @@ def sensor_payload(cfg: dict, ringing: bool, snapshot: str = None, camera: str =
         "doors": [{"door": n, "name": name, "button": f"input_button.{button_id(n)}"}
                   for n, name in door_names(cfg).items()],
         "show_seconds": RING_SHOW_SEC,
+        "last_visitors": list(last_visitors or [])[:LAST_VISITORS_MAX],
     }
     if ringing:
         attrs["rang_at"] = now.isoformat()

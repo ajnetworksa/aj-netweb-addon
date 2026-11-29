@@ -1,5 +1,15 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.9.0 - last visitors for wall panels
+- `sensor.ajnetweb_doorbell` has a new attribute **`last_visitors`**: the last 10 rings, newest first
+  (`at`, `station`, `snapshot`). Every Home Assistant user can read it, so AJ wall panels show "who rang" without
+  an admin login. Kept across restarts; never contains door codes or PINs.
+- Docs: opening a door from an automation now uses the door helper (`input_button.ajnetweb_open_door_1`); the
+  `rest_command` example pointed at port 8097 (Music Assistant) - it is 8091.
+- Security check: port 8091 answers only Home Assistant and the sidebar (ingress) - every other device on the
+  network gets "403", so nobody on the Wi-Fi can open doors or watch the door camera (since 1.5.0). Sites on an
+  older version: update.
+
 ## 1.8.0
 - The Studio follows the person's AJ Netweb dashboard appearance (theme, colour, wallpaper), like every
   AJ Netweb add-on. Its own colour picker is hidden while it does, with a note saying where to change it.
