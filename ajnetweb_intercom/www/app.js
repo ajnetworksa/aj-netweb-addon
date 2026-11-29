@@ -252,6 +252,7 @@
     manualStationName: document.getElementById("manualStationName"),
     manualStationHost: document.getElementById("manualStationHost"),
     manualStationBrand: document.getElementById("manualStationBrand"),
+    manualStationGeneric: document.getElementById("manualStationGeneric"),
     manualStationRoomRow: document.getElementById("manualStationRoomRow"),
     manualStationRoom: document.getElementById("manualStationRoom"),
     manualStationModelRow: document.getElementById("manualStationModelRow"),
@@ -2329,6 +2330,9 @@
       if (el.manualStationName) el.manualStationName.value = station.name || "";
       if (el.manualStationHost) el.manualStationHost.value = station.host || "";
       if (el.manualStationBrand) el.manualStationBrand.value = station.brand || "auto";
+      GENERIC_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); if (f) f.value = station[key] || ""; });
+      const tw = document.getElementById("manualStationTwoWay");
+      if (tw) tw.checked = station.two_way_audio !== false;
       if (el.manualStationHttpPort) el.manualStationHttpPort.value = station.http_port || 80;
       if (el.manualStationRtspPort) el.manualStationRtspPort.value = station.rtsp_port || 554;
       if (el.manualStationUsername) el.manualStationUsername.value = station.username || "admin";
@@ -2357,8 +2361,23 @@
       }
     }
 
+    if (!station) GENERIC_FIELDS.forEach(([id]) => { const f = document.getElementById(id); if (f) f.value = ""; });
+    syncGenericFields();
     if (el.manualStationModal) el.manualStationModal.style.display = "flex";
   }
+
+  // "Other brand" door stations (intercom_generic.py): RTSP + Home Assistant entities
+  const GENERIC_FIELDS = [["manualStationRtspUrl", "rtsp_url"], ["manualStationSnapshotUrl", "snapshot_url"], ["manualStationCameraEntity", "camera_entity"], ["manualStationRingEntity", "ring_entity"], ["manualStationDoor1Action", "door_1_action"], ["manualStationDoor2Action", "door_2_action"], ["manualStationAnswerUrl", "answer_url"], ["manualStationHangupUrl", "hangup_url"]];
+
+  function syncGenericFields() {
+    const isDoor = (el.manualStationCategory && el.manualStationCategory.value) !== "indoor_station";
+    const on = isDoor && el.manualStationBrand && el.manualStationBrand.value === "generic";
+    if (el.manualStationGeneric) el.manualStationGeneric.style.display = on ? "block" : "none";
+    const rtsp = document.getElementById("manualStationRtspUrl");
+    if (rtsp) rtsp.required = on;
+    if (el.manualStationHost) el.manualStationHost.required = !on;
+  }
+  if (el.manualStationBrand) el.manualStationBrand.addEventListener("change", syncGenericFields);
 
   function closeManualStationModal() {
     if (el.manualStationModal) el.manualStationModal.style.display = "none";
@@ -2382,6 +2401,11 @@
     if (cat === "door_station") {
       payload.door_1_name = el.manualStationDoor1.value.trim();
       payload.door_2_name = el.manualStationDoor2.value.trim();
+      if (payload.brand === "generic") {
+        GENERIC_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); payload[key] = f ? f.value.trim() : ""; });
+        const tw = document.getElementById("manualStationTwoWay");
+        payload.two_way_audio = tw ? tw.checked : true;
+      }
     } else {
       payload.room = el.manualStationRoom.value.trim();
       payload.model = el.manualStationModel.value.trim();

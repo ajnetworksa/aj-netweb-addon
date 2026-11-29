@@ -13,11 +13,57 @@ Versions at the time of writing:
 |---|---|
 | Dashboard Suite + UI kit | 3.19.0 |
 | Prayer & Adhan | 1.4.1 |
-| Intercom & Door Station | 1.9.0 |
+| Intercom & Door Station | 1.10.0 |
 | CCTV & NVR Studio | 1.5.0 |
 | Room & Guest Pass Studio | 1.5.0 |
 | Remote Access | 1.4.1 |
 | Alexa Matter Bridge | 1.2.1 (in this repo) |
+
+---
+
+## Intercom 1.10.0 – door calls for wall panels, door stations of every brand (C13)
+
+**Asked for:** panels can only reach Home Assistant with their own login, and HA has no route for "answer this door
+call" – check it; then make answering, talking and room calls work for wall panels, for **every** kind of door
+station (the lab has a Hikvision).
+
+**Checked:** HA's camera WebRTC commands (`camera/webrtc/offer`, `/candidate`, `/get_client_config`) work for any
+user with read permission on the camera (HA checks entity permissions on them), and HA's built-in go2rtc passes the
+RTSP audio back-channel. But that only covers stations with standard RTSP talk-back: Hikvision needs ISAPI audio,
+which HA's own camera stream doesn't add, and HA has no answer/hang-up action at all. Room-to-room calls need
+signalling HA cannot carry for non-admin users. So:
+
+**Done:**
+- `intercom_generic.py`: door station type *Other brand (RTSP + Home Assistant)* – RTSP live/talk (credentials added
+  from the username/password fields, never stored inside addresses), stills by HTTP address or HA camera, ring from
+  an HA entity (`event.*` any new state, `binary_sensor`/`input_boolean` turning on, watched with
+  `subscribe_trigger`), doors via `lock`/`switch`/`input_boolean`/`button`/`input_button`/`script` or HTTP(S),
+  optional answer/hang-up addresses. Studio form fields + validation.
+- Every configured station has its own event listener thread (before: only the first); ring snapshot from the
+  ringing station.
+- `door_call.py`: call state ringing → answered (by whom) → idle; `station_call()` per brand (Hikvision ISAPI call
+  signal, Dahua hang up, generic addresses); helpers `input_button.ajnetweb_call_answer` / `_hangup` (pressed by any
+  user, heard on `call_service` with the user from the event context); sensor attributes `call`, `call_buttons`.
+  `/api/call/action` uses the same state.
+- `panel_api.py` + `/api/panel/*` on 8091: the only LAN-reachable route; HA checks the panel's own token
+  (websocket `auth` + `auth/current_user`, hash cached 2 min, 10 wrong tokens per address → 429 for 5 min);
+  permissions from Room Access `features` (`door_station`, `open_doors`, `intercom`; missing = allowed, admins all).
+  Door snapshot, WebRTC offer → go2rtc answer (video + talk, all brands), answer/reject/hang up, open; room calls
+  with the caller id taken from the token; per-panel event stream (card numbers, IPs, other panels' calls never sent).
+- Tests: `tests/test_intercom_door_calls.py` (generic settings and client, call state per brand, token cache and
+  lockout, permissions, event filter, real HTTP server: LAN still 403 outside `/api/panel`, token checks, Room Access
+  limits, door call, room call, event stream). Studio form checked at 1280 px and 390 px.
+
+**Decisions:**
+- Door audio/video for panels goes through the add-on's go2rtc stream (all brands, ISAPI for Hikvision), not HA's
+  camera WebRTC (no Hikvision talk-back). Plain camera viewing stays on HA `camera_proxy` (C12).
+- After an answer the sensor state returns to `idle` (state values unchanged); the new `call` attribute carries
+  "answered", so other screens close their popup.
+- `intercom` and `door_station` default to allowed when Room Access sets nothing (same as the other features).
+
+**Open:** test with the lab Hikvision (ISAPI talk-back through go2rtc from Android 8.1) and one ONVIF doorbell;
+AJ Panel side (O13): WebRTC library with `armeabi-v7a`; HA 2026.11 reports slow ICE answers for non-browser
+WebRTC clients on HA's built-in go2rtc – watch for it.
 
 ---
 
@@ -39,7 +85,7 @@ the Wi-Fi could watch cameras and open doors; (2) the add-on side of the new AJ 
   Panels read `camera_proxy` with their own token. Tests: `tests/test_cctv_ha_cameras.py` (fake HA config flow).
 - O10 Intercom: `last_visitors` (max 10, `{at, station, snapshot}`) on `sensor.ajnetweb_doorbell`, persisted in
   `/data/intercom/last_visitors.json`. Docs: door helper instead of `rest_command`; wrong port 8097 → 8091.
-- O12 Room Access: `features.py` + matrix column *Panel features* (cameras all/rooms/none/picked, door station, open
+- O12 Room Access: `panel_features.py` + matrix column *Panel features* (cameras all/rooms/none/picked, door station, open
   doors, intercom, notifications) → `users.<id>.features`; a user with only features is published without `areas`
   (both readers – AJ Panel `Dash.roomAccess()` and the dashboard strategy – treat that as whole home). Names in the
   matrix are escaped now. Tests: `tests/test_room_access_features.py`; page checked at 1280 px and 390 px.

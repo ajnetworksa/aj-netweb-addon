@@ -1,5 +1,20 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.10.0 - Door calls for wall panels, door stations of every brand
+- **Door stations of any brand**: new type *Other brand (RTSP + Home Assistant)* – live view and talk over RTSP,
+  ring from the doorbell entity its HA integration makes (`event.*` / `binary_sensor.*`), doors opened through a
+  `lock`/`switch`/`button`/`script` entity or an HTTP address. Passwords pasted inside addresses are moved to the
+  password field; addresses are stored without them.
+- **Every door station rings**, not only the first one; the ring snapshot comes from the station that rang.
+- **Answer / end a door call from any screen**: new helpers `input_button.ajnetweb_call_answer` and
+  `input_button.ajnetweb_call_hangup`; `sensor.ajnetweb_doorbell` attribute `call` shows ringing / answered (by
+  whom) / idle. Answering closes the popup on every other screen.
+- **Wall panels** (AJ Panel) get their own route `/api/panel/*` on port 8091, checked with the panel's own Home
+  Assistant token and the Room Access *Panel features*: door video + talk-back for every brand, answer, open,
+  room-to-room calls and a filtered event stream. Everything else on 8091 stays closed to the network.
+- The Studio's live view uses the same code; error messages no longer include internal details.
+- Studio: the station form fits on a phone.
+
 ## 1.9.0 - last visitors for wall panels
 - `sensor.ajnetweb_doorbell` has a new attribute **`last_visitors`**: the last 10 rings, newest first
   (`at`, `station`, `snapshot`). Every Home Assistant user can read it, so AJ wall panels show "who rang" without

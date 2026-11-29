@@ -10,7 +10,8 @@
    - Under the add-on **Configuration** tab (or in the Ingress Web UI **Settings** tab):
      - **host**: Enter your Door Station's LAN IP address (e.g. `192.168.1.60`).
      - **username** & **password**: Enter your admin credentials.
-     - **brand**: Choose `auto`, `hikvision`, or `dahua`.
+     - **brand**: Choose `auto`, `hikvision`, or `dahua`. Any other brand: add it in the Studio → Devices →
+       *Add door station* → brand **Other brand (RTSP + Home Assistant)** (see "Door stations of other brands").
      - Customize door labels (**door_1_name** and **door_2_name**).
      - Start the add-on.
 
@@ -165,9 +166,56 @@ rest_command:
 Every Home Assistant user can read it, so AJ wall panels show who rang without an admin login. No door codes or PINs
 are ever in it.
 
-### 4. Native Event Bus Hooks
+### 4. Answering a door call (any screen, any brand)
+- Two more helpers: `input_button.ajnetweb_call_answer` and `input_button.ajnetweb_call_hangup`. Pressing them
+  answers / ends the call on the station that rang (Hikvision: ISAPI call signal; Dahua: hang up; other brands:
+  their answer/hang-up address if you set one, otherwise talking simply starts with the live audio).
+- `sensor.ajnetweb_doorbell` attribute `call` = `{state, station, since, by}`: `ringing`, `answered` (with the
+  name of the person who answered) or `idle`. After an answer the sensor itself goes back to `idle`, so the popup
+  closes on every other screen. An answered call ends by itself after 5 minutes.
+
+### 5. Native Event Bus Hooks
 - `ajnetweb_doorbell_ring`: Dispatched on doorbell button press (ideal for smart speaker chimes or flashing smart lights).
 - `ajnetweb_door_unlocked`: Dispatched on electric strike release with door ID, label, and trigger source.
+
+## Door stations of other brands
+
+Hikvision and Dahua have their own modules (ring, doors, cards, call signal). Every other door station with an
+RTSP camera works through **Other brand (RTSP + Home Assistant)**:
+
+| Field | What to enter |
+|---|---|
+| RTSP video address | the station's RTSP stream, **without** the password (username and password above are added) |
+| Snapshot address / HA camera | an HTTP snapshot address (same login), or a `camera.*` entity for still pictures |
+| Ring comes from | the doorbell entity its Home Assistant integration already makes: an `event.*` (any new event = ring) or a `binary_sensor.*` / `input_boolean.*` that turns on |
+| Open door 1 / 2 with | a `lock.*` (unlock), `switch.*` / `input_boolean.*` (turn on), `button.*` / `input_button.*` (press), `script.*`, or an HTTP address (`POST http://…` for a POST) |
+| Answer / Hang-up address | optional, if the station has HTTP call control |
+| Two-way audio over RTSP | on when the station supports the standard RTSP/ONVIF audio back-channel (most ONVIF Profile T doorbells, Akuvox, Dahua-made OEMs); switch off if the station misbehaves when talking |
+
+If you paste an address with `user:password@` in it, the add-on moves the login into the username/password fields;
+addresses are stored without passwords. Every station rings on its own now (not only the first one).
+
+## Wall panels: door calls and room calls (`/api/panel`)
+
+Port 8091 stays closed to the network, **except** `/api/panel/*`, which every request must call with
+`Authorization: Bearer <the panel's own Home Assistant token>`. Home Assistant checks the token; wrong tokens from
+one address are blocked for 5 minutes after 10 tries. What a panel may do comes from **Room & Guest Pass → Room
+Access → Panel features** (`door_station`, `open_doors`, `intercom`; not set = allowed; admins = everything).
+Panels never receive station addresses, passwords, RTSP links or card numbers.
+
+| Call | What it does |
+|---|---|
+| `GET /api/panel/info` | who the panel is, what it may do, doors, stations (`talk` = live audio both ways), ICE servers, current call |
+| `GET /api/panel/events` | server-sent events for this panel only: `hello`, `ring`, `door_call`, `door_unlocked`, room-call events addressed to it, all-call broadcasts, display list. While connected the panel is listed as an intercom display |
+| `GET /api/panel/door/snapshot?station_id=` | still picture of a door station |
+| `POST /api/panel/door/webrtc?station_id=` | body = WebRTC offer (`application/sdp`, all candidates included), answer = SDP: live video **and** talk-back, through go2rtc (Hikvision via ISAPI audio, others via RTSP back-channel) |
+| `POST /api/panel/door/call` | `{"action": "answer" \| "reject" \| "hangup"}` |
+| `POST /api/panel/door/open` | `{"door": 1}` – only doors the panel may open |
+| `GET /api/panel/intercom/displays` · `POST /api/panel/intercom/status` | other displays (no IP addresses) · set this panel's name, room, `available`/`busy`/`dnd` |
+| `POST /api/panel/intercom/call` · `answer` · `ice` · `hangup` | room-to-room calls; the caller id always comes from the token |
+
+The token travels like the panel's normal Home Assistant traffic (plain HTTP on the LAN unless HA uses HTTPS), so
+treat the villa Wi-Fi as trusted or put panels on their own VLAN.
 
 ## Licence
 

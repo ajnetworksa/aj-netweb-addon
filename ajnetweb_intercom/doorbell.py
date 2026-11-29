@@ -9,6 +9,8 @@ can show a ring, and how a tap on "Open" comes back.
 - attribute last_visitors (INTEGRATION.md C13): the last LAST_VISITORS_MAX rings, newest first, as
   {at, station, snapshot} - readable by every user, so wall panels can show "who rang" without an admin token.
   No door codes, card numbers or PINs ever go into it.
+- attribute call / call_buttons (C13, door_call.py): state of the current door call and the helpers that
+  answer / end it.
 """
 from datetime import datetime, timezone
 
@@ -51,7 +53,8 @@ def clean_visitors(raw) -> list:
 
 
 def sensor_payload(cfg: dict, ringing: bool, snapshot: str = None, camera: str = None,
-                   station: str = None, now: datetime = None, last_visitors: list = None) -> dict:
+                   station: str = None, now: datetime = None, last_visitors: list = None,
+                   call: dict = None) -> dict:
     """Body for POST /api/states/sensor.ajnetweb_doorbell."""
     now = now or datetime.now(timezone.utc)
     attrs = {
@@ -61,6 +64,8 @@ def sensor_payload(cfg: dict, ringing: bool, snapshot: str = None, camera: str =
                   for n, name in door_names(cfg).items()],
         "show_seconds": RING_SHOW_SEC,
         "last_visitors": list(last_visitors or [])[:LAST_VISITORS_MAX],
+        "call": call or {"state": "idle", "station": None, "since": None, "by": None},
+        "call_buttons": {"answer": "input_button.ajnetweb_call_answer", "hangup": "input_button.ajnetweb_call_hangup"},
     }
     if ringing:
         attrs["rang_at"] = now.isoformat()
