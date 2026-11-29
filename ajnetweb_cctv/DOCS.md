@@ -58,6 +58,18 @@ The add-on accurately identifies the physical channel capacity of your hardware:
 - The 24-hour bar shows green blocks for continuous recording and red blocks for motion/event detection.
 - Click anywhere on the timeline or select a clip from the list to begin video playback.
 
+## Cameras in Home Assistant (wall panels, phones, dashboards)
+Option **`ha_camera_entities`** (off by default): the add-on adds one Home Assistant camera per channel
+(`camera.*`, via HA's MJPEG integration). Wall panels, the AJ Netweb dashboard and the Companion app then show
+cameras with each person's **own** Home Assistant login - no camera password is stored anywhere else, and the
+add-on's port 8098 stays closed to the network (it answers only Home Assistant and the sidebar).
+- A new camera is put in the area whose name appears in the channel name ("Majlis Cam" -> Majlis); change the
+  area in Settings -> Devices any time - the add-on never overrides it.
+- Channels removed in the Studio are removed from Home Assistant; switching the option off removes all of them.
+  Cameras you added to Home Assistant yourself are never touched.
+- Which panel may see which camera: Room & Guest Pass -> User Room Matrix -> *Panel features*.
+- Already have the same cameras in Home Assistant (Hikvision/ONVIF integration)? Leave the option off.
+
 ## Licence
 
 This add-on works only on a Home Assistant activated by AJ Netweb. Normally there is nothing to do here:

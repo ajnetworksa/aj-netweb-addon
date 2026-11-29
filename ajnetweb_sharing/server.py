@@ -19,6 +19,7 @@ from socketserver import ThreadingMixIn
 from threading import Lock
 
 import ajn_license
+import panel_features
 
 LICENSE = ajn_license.License("sharing", "AJ Netweb Room & Guest Pass Studio")
 
@@ -506,9 +507,10 @@ ACCESS_SENSOR = "sensor.ajnetweb_room_access"
 def publish_room_access() -> dict:
     """
     Publish the room matrix for the AJ Netweb dashboard: sensor.ajnetweb_room_access, attribute
-    users = {user_id: {"areas": [...], "home": area_id}}. The dashboard strategy reads it in each
+    users = {user_id: {"areas": [...], "home": area_id, "features": {...}}} (features: see panel_features.py, C2/O12). The dashboard strategy reads it in each
     user's browser and builds a dashboard with only that user's rooms (a wall tablet's own room first).
-    Only restricted non-admin users are listed; everyone else sees the whole home.
+    Only non-admin users with rooms or features set are listed; everyone else sees the whole home (no "areas" =
+    whole home, missing feature keys = the defaults in INTEGRATION.md C2).
     States vanish when HA restarts, so this runs at start-up and every few minutes.
     """
     perms = load_user_permissions()
@@ -525,8 +527,9 @@ def publish_room_access() -> dict:
         home = d.get("home_area") if d.get("home_area") in area_ids else None
         if home and home not in areas:
             areas.insert(0, home)
-        if areas:
-            out[uid] = {"areas": areas, **({"home": home} if home else {})}
+        entry = panel_features.user_entry(areas, home, panel_features.clean(d.get("features")))
+        if entry:
+            out[uid] = entry
     attrs = {"friendly_name": "AJ Netweb room access", "icon": "mdi:account-lock", "users": out}
     ok = ha_rest_call(f"states/{ACCESS_SENSOR}", method="POST", data={"state": str(len(out)), "attributes": attrs}) is not None
     return {"ok": ok, "restricted_users": len(out)}
@@ -653,6 +656,15 @@ class SharingRequestHandler(SimpleHTTPRequestHandler):
             with _cache_lock:
                 users = _ha_cache.get("users", [])
                 areas = _ha_cache.get("areas", [])
+                states = _ha_cache.get("states", {})
+                area_of = _ha_cache.get("entity_area_map", {})
+            # choices for the per-panel features (C2/O12): HA cameras and the Intercom add-on's doors
+            cameras = sorted(({"id": eid, "name": (st.get("attributes") or {}).get("friendly_name") or eid,
+                               "area": area_of.get(eid, "")}
+                              for eid, st in states.items() if eid.startswith("camera.")), key=lambda c: c["name"].lower())
+            doors = [{"door": d.get("door"), "name": d.get("name")}
+                     for d in ((states.get("sensor.ajnetweb_doorbell") or {}).get("attributes") or {}).get("doors") or []
+                     if isinstance(d, dict) and d.get("door") in panel_features.DOORS]
 
             saved_perms = load_user_permissions()
             matrix = []
@@ -667,11 +679,14 @@ class SharingRequestHandler(SimpleHTTPRequestHandler):
                     "is_admin": u.get("is_admin", False),
                     "allowed_areas": assigned,
                     "home_area": saved_perms.get(u_id, {}).get("home_area", ""),
+                    "features": panel_features.clean(saved_perms.get(u_id, {}).get("features")),
                 })
 
             self._send_json({
                 "users": matrix,
                 "areas": [{"id": a.get("area_id"), "name": a.get("name")} for a in areas],
+                "cameras": cameras,
+                "doors": doors or [{"door": 1, "name": "Door 1"}, {"door": 2, "name": "Door 2"}],
             })
             return
 
@@ -816,6 +831,8 @@ class SharingRequestHandler(SimpleHTTPRequestHandler):
         if path == "/api/matrix/save":
             matrix = payload.get("matrix", {})  # { user_id: ["area_1", "area_2"] }
             homes = payload.get("homes") if isinstance(payload.get("homes"), dict) else {}  # { user_id: area_id }
+            # { user_id: {cameras, door_station, open_doors, intercom, notifications} } - optional (older pages omit it)
+            feats = payload.get("features") if isinstance(payload.get("features"), dict) else {}
             perms = load_user_permissions()
             now_iso = datetime.now(timezone.utc).isoformat()
             for u_id, areas in matrix.items():
@@ -830,6 +847,10 @@ class SharingRequestHandler(SimpleHTTPRequestHandler):
                     if home and home not in perms[u_id]["allowed_areas"]:
                         perms[u_id]["allowed_areas"].insert(0, home)
                 perms[u_id]["last_updated"] = now_iso
+            for u_id, f in feats.items():
+                if isinstance(u_id, str) and u_id:
+                    perms.setdefault(u_id, {})["features"] = panel_features.clean(f)
+                    perms[u_id]["last_updated"] = now_iso
             save_user_permissions(perms)
             publish_room_access()
             log_audit_action("Admin", "update_matrix", details=f"Updated room permissions for {len(matrix)} users")

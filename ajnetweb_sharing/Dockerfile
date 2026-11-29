@@ -13,7 +13,7 @@ RUN apk add --no-cache \
 WORKDIR /app
 
 COPY run.sh /run.sh
-COPY server.py ajn_license.py /app/
+COPY server.py ajn_license.py panel_features.py /app/
 COPY www /app/www
 
 RUN chmod a+x /run.sh

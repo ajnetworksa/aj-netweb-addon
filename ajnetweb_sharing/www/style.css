@@ -404,3 +404,12 @@ body {
 
 .feedback-msg { font-size: 0.85rem; margin-top: 8px; }
 .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+
+/* per-panel features (Room Access matrix) */
+.feat-row td { background: var(--bg-hover, transparent); padding: 12px 16px; }
+.feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; align-items: start; }
+.feat-grid > label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--text-muted); }
+.feat-grid select { min-height: 36px; }
+.feat-pick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.feat-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.feat-btn { white-space: nowrap; }

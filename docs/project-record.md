@@ -13,11 +13,43 @@ Versions at the time of writing:
 |---|---|
 | Dashboard Suite + UI kit | 3.19.0 |
 | Prayer & Adhan | 1.4.1 |
-| Intercom & Door Station | 1.8.0 |
-| CCTV & NVR Studio | 1.4.0 |
-| Room & Guest Pass Studio | 1.4.1 |
+| Intercom & Door Station | 1.9.0 |
+| CCTV & NVR Studio | 1.5.0 |
+| Room & Guest Pass Studio | 1.5.0 |
 | Remote Access | 1.4.1 |
 | Alexa Matter Bridge | 1.2.1 (in this repo) |
+
+---
+
+## CCTV 1.5.0, Intercom 1.9.0, Room & Guest Pass 1.5.0 – what wall panels need (O9–O12)
+
+**Asked for:** (1) security report: CCTV (:8098) and Door Station (:8091) answer the LAN without a login, so anyone on
+the Wi-Fi could watch cameras and open doors; (2) the add-on side of the new AJ Panel features in `INTEGRATION.md`
+(cameras C12, door station C13, notifications C14, per-panel features C2 – O9 to O12).
+
+**Done:**
+- Security: checked on current code by running both servers and calling every endpoint (snapshot, MJPEG, unlock,
+  intercom, settings, GET/HEAD/POST) from a LAN address: all `403`; only the ingress proxy (172.30.32.2) and the HA
+  machine itself (127.0.0.1) are answered. Fixed since CCTV 1.2.0 / Intercom 1.5.0 – the report describes older
+  versions; changelogs now say so. Residual, documented: doorbell snapshots in `/local/ajnetweb_intercom/` are
+  served by HA without login (random 96-bit names, last 20 kept – needed for phone push images).
+- O9 CCTV: option `ha_camera_entities` (default off) → `ha_cameras.py` creates one HA MJPEG config entry per channel
+  pointing at `http://127.0.0.1:8098/api/{mjpeg,snapshot}/<unique_id>` (no password stored), sets the device area
+  from the channel name only when empty, removes only its own entries (tracked in `/data/ha_cameras.json`).
+  Panels read `camera_proxy` with their own token. Tests: `tests/test_cctv_ha_cameras.py` (fake HA config flow).
+- O10 Intercom: `last_visitors` (max 10, `{at, station, snapshot}`) on `sensor.ajnetweb_doorbell`, persisted in
+  `/data/intercom/last_visitors.json`. Docs: door helper instead of `rest_command`; wrong port 8097 → 8091.
+- O12 Room Access: `features.py` + matrix column *Panel features* (cameras all/rooms/none/picked, door station, open
+  doors, intercom, notifications) → `users.<id>.features`; a user with only features is published without `areas`
+  (both readers – AJ Panel `Dash.roomAccess()` and the dashboard strategy – treat that as whole home). Names in the
+  matrix are escaped now. Tests: `tests/test_room_access_features.py`; page checked at 1280 px and 390 px.
+
+**Decisions:** O11 – no `sensor.ajnetweb_notifications`; add-ons use HA persistent notifications with ids
+`ajnetweb_<slug>_…`, rings come from `last_visitors`, alarms from their sensors (no duplicate notification system).
+Camera entities are opt-in so sites that already have the NVR in HA don't get duplicates.
+
+**Open:** test `ha_camera_entities` on a real HA (MJPEG config flow + device area); the AJ Netweb dashboard does not
+read `features` yet; the panel side (O13) in aj-audio.
 
 ---
 

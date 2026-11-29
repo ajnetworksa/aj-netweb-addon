@@ -1,5 +1,14 @@
 # Changelog - AJ Netweb CCTV & NVR Studio
 
+## 1.5.0 - cameras for wall panels and phones
+- **New option `ha_camera_entities`** (off by default): every channel becomes a Home Assistant camera (`camera.*`,
+  HA's MJPEG integration pointing at this add-on on 127.0.0.1). AJ wall panels, the AJ Netweb dashboard and phones
+  show cameras with each person's own Home Assistant login; no camera password is stored outside the add-on.
+  New cameras go into the area named in the channel name (never overriding the installer's choice); channels
+  removed in the Studio, or the option switched off, remove only the cameras the add-on created.
+- Security check: port 8098 answers only Home Assistant and the sidebar (ingress) - every other device on the
+  network gets "403" for snapshots, live video, PTZ and settings (since 1.2.0). Sites on an older version: update.
+
 ## 1.4.0
 - The Studio follows the person's AJ Netweb dashboard appearance (theme, colour, wallpaper), like every
   AJ Netweb add-on. Its own colour picker is hidden while it does, with a note saying where to change it.

@@ -551,24 +551,77 @@
     printWin.document.close();
   }
 
+  // ------------------------------------------------------------------ Per-panel features (INTEGRATION.md C2 / O12)
+  // A key left on "Default" is not saved: panels then use today's behaviour (cameras of their rooms, doorbell popup
+  // on, doors behind the owner PIN, notifications of their rooms + whole-home alarms).
+  const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const featIsCustom = (f) => !!f && Object.keys(f).length > 0;
+
+  function featSelect(key, value, options) {
+    return `<select class="feat-input" data-k="${key}">${options
+      .map(([v, label]) => `<option value="${v}" ${String(value) === v ? "selected" : ""}>${escHtml(label)}</option>`)
+      .join("")}</select>`;
+  }
+
+  function featControls(u) {
+    const f = u.features || {};
+    const cams = state.matrixCameras || [];
+    const doors = state.matrixDoors || [];
+    const camMode = Array.isArray(f.cameras) ? "pick" : f.cameras || "";
+    const doorMode = Array.isArray(f.open_doors) ? (f.open_doors.length ? "pick" : "none") : "";
+    const bool = (v) => (v === true ? "true" : v === false ? "false" : "");
+    return `
+      <div class="feat-grid" data-feat-user="${escHtml(u.user_id)}">
+        <label>Cameras ${featSelect("cameras", camMode, [["", "Default (cameras of its rooms)"], ["all", "All cameras"], ["rooms", "Cameras of its rooms"], ["none", "No cameras"], ["pick", "Choose cameras…"]])}</label>
+        <div class="feat-pick" data-pick="cameras" ${camMode === "pick" ? "" : "hidden"}>${cams.length ? cams
+          .map((c) => `<label class="feat-chip"><input type="checkbox" value="${escHtml(c.id)}" ${Array.isArray(f.cameras) && f.cameras.includes(c.id) ? "checked" : ""}> ${escHtml(c.name)}</label>`)
+          .join("") : "<small>No camera entities in Home Assistant yet (CCTV Studio option ha_camera_entities).</small>"}</div>
+        <label>Doorbell popup + door station ${featSelect("door_station", bool(f.door_station), [["", "Default (on)"], ["true", "On"], ["false", "Off"]])}</label>
+        <label>Doors it may open ${featSelect("open_doors", doorMode, [["", "Default (behind the owner PIN)"], ["none", "None"], ["pick", "Choose doors…"]])}</label>
+        <div class="feat-pick" data-pick="open_doors" ${doorMode === "pick" ? "" : "hidden"}>${doors
+          .map((d) => `<label class="feat-chip"><input type="checkbox" value="${d.door}" ${Array.isArray(f.open_doors) && f.open_doors.includes(d.door) ? "checked" : ""}> ${escHtml(d.name || "Door " + d.door)}</label>`)
+          .join("")}</div>
+        <label>Intercom (talk, room calls) ${featSelect("intercom", bool(f.intercom), [["", "Default"], ["true", "On"], ["false", "Off"]])}</label>
+        <label>Notifications ${featSelect("notifications", f.notifications || "", [["", "Default (its rooms + alarms)"], ["all", "All"], ["rooms", "Its rooms"], ["none", "None"]])}</label>
+      </div>`;
+  }
+
+  function readFeatures(box) {
+    const out = {};
+    const val = (k) => box.querySelector(`select[data-k="${k}"]`).value;
+    const picked = (k) => Array.from(box.querySelectorAll(`[data-pick="${k}"] input:checked`)).map((i) => i.value);
+    const cams = val("cameras");
+    if (cams === "pick") out.cameras = picked("cameras");
+    else if (cams) out.cameras = cams;
+    const doors = val("open_doors");
+    if (doors === "none") out.open_doors = [];
+    else if (doors === "pick") out.open_doors = picked("open_doors").map(Number);
+    for (const k of ["door_station", "intercom"]) if (val(k)) out[k] = val(k) === "true";
+    if (val("notifications")) out.notifications = val("notifications");
+    return out;
+  }
+
   // ------------------------------------------------------------------ Visual User Room Matrix
   async function loadMatrix() {
     try {
       const res = await safeFetchJson("api/matrix");
       const data = res.data || {};
       state.matrix = data.users || [];
+      state.matrixCameras = data.cameras || [];
+      state.matrixDoors = data.doors || [];
       const areas = data.areas || state.areas;
 
       // Render Table Header
       let headerHtml = `<th class="user-col">User / Person</th><th title="For a wall tablet or room panel: the room this device belongs to. It opens on that room and controls only the ticked rooms.">Device room</th>`;
       areas.forEach((a) => {
-        headerHtml += `<th>${a.name}</th>`;
+        headerHtml += `<th>${escHtml(a.name)}</th>`;
       });
+      headerHtml += `<th title="What a wall panel (or person) may use beyond its rooms: cameras, door station, which doors it may open, intercom, notifications.">Panel features</th>`;
       el.matrixHeaderRow.innerHTML = headerHtml;
 
       // Render Table Rows
       if (!state.matrix.length) {
-        el.matrixBody.innerHTML = `<tr><td colspan="${areas.length + 2}" class="loading-td">No Home Assistant users found.</td></tr>`;
+        el.matrixBody.innerHTML = `<tr><td colspan="${areas.length + 3}" class="loading-td">No Home Assistant users found.</td></tr>`;
         return;
       }
 
@@ -577,12 +630,12 @@
           let row = `
           <tr data-user-id="${u.user_id}">
             <td class="user-col">
-              <div>${u.name} ${u.is_admin ? '<span class="badge" style="background:#1e293b; color:#94a3b8; font-size:0.68rem;">Admin</span>' : ""}</div>
-              <small style="color:var(--text-muted);">@${u.username || "user"}</small>
+              <div>${escHtml(u.name)} ${u.is_admin ? '<span class="badge" style="background:#1e293b; color:#94a3b8; font-size:0.68rem;">Admin</span>' : ""}</div>
+              <small style="color:var(--text-muted);">@${escHtml(u.username || "user")}</small>
             </td>
             <td>${u.is_admin ? '<small style="color:var(--text-muted);">Whole home</small>' : `<select class="home-select" data-user="${u.user_id}">
               <option value="">— not a room device —</option>
-              ${areas.map((a) => `<option value="${a.id}" ${u.home_area === a.id ? "selected" : ""}>${a.name}</option>`).join("")}
+              ${areas.map((a) => `<option value="${escHtml(a.id)}" ${u.home_area === a.id ? "selected" : ""}>${escHtml(a.name)}</option>`).join("")}
             </select>`}</td>
         `;
 
@@ -595,10 +648,26 @@
           `;
           });
 
-          row += `</tr>`;
+          row += u.is_admin
+            ? `<td style="text-align:center;"><small style="color:var(--text-muted);">Everything</small></td></tr>`
+            : `<td style="text-align:center;"><button type="button" class="secondary-btn feat-btn" data-user="${escHtml(u.user_id)}">${featIsCustom(u.features) ? "Custom" : "Defaults"} ▾</button></td></tr>
+          <tr class="feat-row" data-feat-row="${escHtml(u.user_id)}" hidden><td colspan="${areas.length + 3}">${featControls(u)}</td></tr>`;
           return row;
         })
         .join("");
+      el.matrixBody.querySelectorAll("button.feat-btn").forEach((btn) => btn.addEventListener("click", () => {
+        const r = el.matrixBody.querySelector(`tr[data-feat-row="${CSS.escape(btn.dataset.user)}"]`);
+        if (r) r.hidden = !r.hidden;
+      }));
+      el.matrixBody.querySelectorAll(".feat-grid").forEach((box) => box.addEventListener("change", (ev) => {
+        const k = ev.target.dataset && ev.target.dataset.k;
+        if (k === "cameras" || k === "open_doors") {
+          const pick = box.querySelector(`[data-pick="${k}"]`);
+          if (pick) pick.hidden = ev.target.value !== "pick";
+        }
+        const btn = el.matrixBody.querySelector(`button.feat-btn[data-user="${CSS.escape(box.dataset.featUser)}"]`);
+        if (btn) btn.textContent = `${featIsCustom(readFeatures(box)) ? "Custom" : "Defaults"} ▾`;
+      }));
       el.matrixBody.querySelectorAll("select.home-select").forEach((sel) => sel.addEventListener("change", () => {
         const cb = el.matrixBody.querySelector(`input.cell-checkbox[data-user="${sel.dataset.user}"][data-area="${sel.value}"]`);
         if (cb) cb.checked = true;
@@ -622,13 +691,17 @@
         const sel = row.querySelector("select.home-select");
         if (sel) homes[uId] = sel.value;
       });
+      const features = {};
+      el.matrixBody.querySelectorAll(".feat-grid").forEach((box) => {
+        features[box.dataset.featUser] = readFeatures(box);
+      });
 
       el.matrixFeedback.innerHTML = '<span style="color:var(--accent);">Saving matrix permissions...</span>';
       try {
         const res = await safeFetchJson("api/matrix/save", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ matrix: matrixMap, homes }),
+          body: JSON.stringify({ matrix: matrixMap, homes, features }),
         });
         const d = res.data || {};
         if (res.ok && d.ok) {

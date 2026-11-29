@@ -1,5 +1,12 @@
 # Changelog - AJ Netweb Room & Guest Pass Studio
 
+## 1.5.0 - panel features per user
+- **Panel features** in the User Room Matrix: per user (a wall panel's user, or a person) choose cameras (all,
+  their rooms, none, or picked cameras), doorbell popup + door station, which doors they may open, intercom and
+  notifications. "Default" leaves today's behaviour. Published in `sensor.ajnetweb_room_access` as
+  `users.<id>.features`; AJ wall panels follow it, and a user can now get feature limits without room limits.
+- Names in the matrix are shown as plain text (a user or area name with `<` or `&` could break the page).
+
 ## 1.4.1 - Guest portal on port 8297
 - **Fixed: the add-on would not start next to Music Assistant** ("port 8097 is already in use"). Music Assistant
   streams on 8097, so the guest portal now uses host port **8297** (8098 is CCTV Studio's page on the host network). Sites that changed the port themselves keep theirs.

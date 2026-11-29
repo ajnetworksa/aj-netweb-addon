@@ -1,6 +1,6 @@
 {
   "name": "AJ Netweb CCTV & NVR Studio",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "slug": "ajnetweb_cctv",
   "description": "Professional Hikvision & Dahua CCTV Camera Viewer with Instant SADP & ONVIF Device Discovery, Multi-channel Grid, Full PTZ Controller, and NVR Playback Timeline for Home Assistant.",
   "url": "https://github.com/ajnetworksa/aj-netweb-addon",
@@ -25,6 +25,7 @@
     "password": "",
     "stream_quality": "sub",
     "refresh_interval_sec": 2,
+    "ha_camera_entities": false,
     "log_level": "info"
   },
   "schema": {
@@ -36,6 +37,7 @@
     "password": "password",
     "stream_quality": "list(sub|main)",
     "refresh_interval_sec": "int?",
+    "ha_camera_entities": "bool?",
     "log_level": "list(debug|info|warning|error)"
   },
   "ingress": true,
