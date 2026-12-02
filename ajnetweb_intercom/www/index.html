@@ -939,6 +939,7 @@
                 <option value="auto">Auto-Detect</option>
                 <option value="hikvision">Hikvision (ISAPI)</option>
                 <option value="dahua">Dahua / Amcrest (CGI)</option>
+                <option value="generic">Other brand (RTSP + Home Assistant)</option>
               </select>
             </div>
             <div class="form-row" id="manualStationRoomRow" style="display:none;">
@@ -979,6 +980,50 @@
               <label for="manualStationDoor2">Door 2 Label</label>
               <input type="text" id="manualStationDoor2" value="Pedestrian Door" />
             </div>
+          </div>
+          <div id="manualStationGeneric" style="display:none;">
+            <p class="form-hint">For any door station with an RTSP camera (Akuvox, 2N, DoorBird, Reolink, ONVIF doorbells, &hellip;).
+              Write addresses without the password &ndash; the username and password above are added for you.</p>
+            <div class="form-row">
+              <label for="manualStationRtspUrl">RTSP video address *</label>
+              <input type="text" id="manualStationRtspUrl" placeholder="rtsp://192.168.8.60:554/stream1" />
+            </div>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="manualStationSnapshotUrl">Snapshot address (optional)</label>
+                <input type="text" id="manualStationSnapshotUrl" placeholder="http://192.168.8.60/snapshot.jpg" />
+              </div>
+              <div class="form-row">
+                <label for="manualStationCameraEntity">or HA camera for stills</label>
+                <input type="text" id="manualStationCameraEntity" placeholder="camera.front_door" />
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="manualStationRingEntity">Ring comes from (HA entity)</label>
+              <input type="text" id="manualStationRingEntity" placeholder="event.front_door_ding or binary_sensor.doorbell" />
+            </div>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="manualStationDoor1Action">Open door 1 with</label>
+                <input type="text" id="manualStationDoor1Action" placeholder="lock.front_gate or http://…/open?door=1" />
+              </div>
+              <div class="form-row">
+                <label for="manualStationDoor2Action">Open door 2 with</label>
+                <input type="text" id="manualStationDoor2Action" placeholder="switch.pedestrian_relay (optional)" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="manualStationAnswerUrl">Answer address (optional)</label>
+                <input type="text" id="manualStationAnswerUrl" placeholder="http://…" />
+              </div>
+              <div class="form-row">
+                <label for="manualStationHangupUrl">Hang-up address (optional)</label>
+                <input type="text" id="manualStationHangupUrl" placeholder="http://…" />
+              </div>
+            </div>
+            <label class="form-check"><input type="checkbox" id="manualStationTwoWay" checked />
+              Two-way audio over RTSP (talk from panels and the dashboard)</label>
           </div>
           <div class="modal-actions">
             <button type="button" id="btnManualStationCancel" class="secondary-btn">Cancel</button>

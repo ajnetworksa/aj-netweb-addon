@@ -27,10 +27,14 @@ except ImportError:
         return []
 
 from intercom_dahua import DahuaIntercomClient
+import intercom_generic
+from intercom_generic import GenericIntercomClient
 from intercom_hikvision import HikvisionIntercomClient
 
 import ajn_license
+import door_call
 import doorbell
+import panel_api
 
 LICENSE = ajn_license.License("intercom", "AJ Netweb Intercom & Door Station")
 
@@ -72,6 +76,10 @@ _door_clients = {}
 _active_station_id = None
 _pruner_thread = None
 _last_ring_time = 0
+_panel_subscribers = []  # [(queue, display id, permissions)] - wall panels on /api/panel/events
+_panel_profiles = {}  # display id -> {name, room, status} set by the panel
+_door_call = door_call.idle()  # state of the current door call (C13)
+_call_seq = 0
 _connected_displays = {}  # display_id -> dict(id, name, device_type, status, last_seen, ip)
 _active_intercom_calls = {}  # call_id -> dict(call_id, from_id, from_name, to_id, to_name, call_type, state, start_time)
 _card_enroll_active = False
@@ -271,6 +279,129 @@ def ha_ws_command(command: str, **params):
         return None
 
 
+def _ha_rest(method: str, path: str, body=None, timeout: int = 6, raw: bool = False):
+    """Home Assistant REST through the Supervisor proxy (path after /api)."""
+    tok = os.environ.get("SUPERVISOR_TOKEN")
+    if not tok:
+        return None
+    import urllib.request
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(f"http://supervisor/core/api{path}", data=data, method=method,
+                                 headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            content = r.read()
+            return content if raw else (json.loads(content) if content else {})
+    except Exception as e:
+        log.debug("HA %s %s failed: %s", method, path, e)
+        return None
+
+
+class HomeAssistantAdapter:
+    """What a generic door station needs from Home Assistant (intercom_generic.py)."""
+
+    def call_service(self, domain: str, service: str, entity_id: str) -> bool:
+        return _ha_rest("POST", f"/services/{domain}/{service}", {"entity_id": entity_id}) is not None
+
+    def camera_image(self, entity_id: str):
+        img = _ha_rest("GET", f"/camera_proxy/{entity_id}", raw=True)
+        return img if img and len(img) > 1000 else None
+
+    def watch_entity(self, entity_id: str, callback):
+        """Blocks: calls callback(old_state, new_state) for every state change of entity_id."""
+        tok = os.environ.get("SUPERVISOR_TOKEN")
+        if not tok:
+            raise RuntimeError("no supervisor token")
+        import websocket
+        ws = websocket.create_connection("ws://supervisor/core/websocket", timeout=60)
+        try:
+            if json.loads(ws.recv()).get("type") == "auth_required":
+                ws.send(json.dumps({"type": "auth", "access_token": tok}))
+                if json.loads(ws.recv()).get("type") != "auth_ok":
+                    raise RuntimeError("HA auth failed")
+            ws.send(json.dumps({"id": 1, "type": "subscribe_trigger",
+                                "trigger": {"platform": "state", "entity_id": entity_id}}))
+            while True:
+                try:
+                    msg = json.loads(ws.recv())
+                except websocket.WebSocketTimeoutException:
+                    ws.ping()
+                    continue
+                if msg.get("type") == "result" and not msg.get("success"):
+                    raise RuntimeError(f"cannot watch {entity_id}")
+                trig = ((msg.get("event") or {}).get("variables") or {}).get("trigger") or {}
+                if msg.get("type") == "event" and trig:
+                    callback((trig.get("from_state") or {}).get("state"), (trig.get("to_state") or {}).get("state"))
+        finally:
+            ws.close()
+
+
+HA = HomeAssistantAdapter()
+
+
+def verify_ha_token(token: str):
+    """Ask Home Assistant whose token this is: {"id", "name", "is_admin"} or None. The token is not kept."""
+    info = _supervisor_json("/core/info") or {}
+    port = int(info.get("port") or 8123)
+    scheme = "wss" if info.get("ssl") else "ws"
+    try:
+        import ssl
+        import websocket
+        # HA's own address on this machine (host network); its certificate is for the public name
+        ws = websocket.create_connection(f"{scheme}://127.0.0.1:{port}/api/websocket", timeout=6,
+                                         sslopt={"cert_reqs": ssl.CERT_NONE} if scheme == "wss" else None)
+        try:
+            if json.loads(ws.recv()).get("type") != "auth_required":
+                return None
+            ws.send(json.dumps({"type": "auth", "access_token": token}))
+            if json.loads(ws.recv()).get("type") != "auth_ok":
+                return None
+            ws.send(json.dumps({"id": 1, "type": "auth/current_user"}))
+            for _ in range(5):
+                r = json.loads(ws.recv())
+                if r.get("id") == 1:
+                    return r.get("result") if r.get("success") else None
+        finally:
+            ws.close()
+    except Exception as e:
+        log.debug("Panel token check failed: %s", e)
+    return None
+
+
+PANEL_AUTH = panel_api.PanelAuth(verify_ha_token)
+_room_access_cache = {"at": 0.0, "users": {}}
+_user_names = {"at": 0.0, "names": {}}
+
+
+def room_access_users() -> dict:
+    """users attribute of sensor.ajnetweb_room_access (C2), cached for 20 s."""
+    now = time.time()
+    if now - _room_access_cache["at"] > 20:
+        st = _ha_rest("GET", "/states/sensor.ajnetweb_room_access") or {}
+        users = (st.get("attributes") or {}).get("users")
+        _room_access_cache.update(at=now, users=users if isinstance(users, dict) else {})
+    return _room_access_cache["users"]
+
+
+def ha_user_name(user_id: str) -> str:
+    """Display name of an HA user (who answered a call), cached for 10 minutes."""
+    if not user_id:
+        return None
+    now = time.time()
+    if now - _user_names["at"] > 600 or user_id not in _user_names["names"]:
+        users = ha_ws_command("config/auth/list") or []
+        _user_names.update(at=now, names={u.get("id"): u.get("name") for u in users if isinstance(u, dict)})
+    return _user_names["names"].get(user_id)
+
+
+def ice_servers() -> list:
+    servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    extra = (_config_cache.get("stun_server") or "").strip()
+    if extra:
+        servers.append({"urls": [extra if extra.startswith(("stun:", "turn:")) else f"stun:{extra}"]})
+    return servers
+
+
 def doorbell_camera_candidates() -> list:
     """Camera entities to fall back on for ring snapshots: the configured one, else door-like cameras."""
     configured = (_config_cache.get("doorbell_camera_entity") or "").strip()
@@ -337,6 +468,8 @@ def ensure_go2rtc_stream(base: str, dev: dict, client, brand: str) -> str:
     import urllib.request
     name = "ajn_" + "".join(ch if ch.isalnum() else "_" for ch in (dev.get("id") or "door"))
     sources = [client.get_rtsp_url()]
+    if brand == "generic" and not client.can_talk():
+        sources = [sources[0] + "#backchannel=0"]
     if brand == "hikvision":
         # ISAPI source adds the two-way audio backchannel on Hikvision intercoms
         u = urllib.parse.quote(dev.get("username", "admin"), safe="")
@@ -347,6 +480,26 @@ def ensure_go2rtc_stream(base: str, dev: dict, client, brand: str) -> str:
     with urllib.request.urlopen(req, timeout=5):
         pass
     return name
+
+
+def go2rtc_answer(station_id: str, offer_sdp: bytes):
+    """(http status, content type, body): the door station's SDP answer for a WebRTC offer (video + talk)."""
+    import urllib.request
+    client, brand, dev = resolve_door_station(station_id)
+    base = go2rtc_base()
+    if not client or not base:
+        return 503, "application/json", json.dumps({
+            "ok": False, "error": "Live view needs a connected door station and go2rtc "
+            "(built into Home Assistant 2024.11+, or the go2rtc add-on)."}).encode()
+    try:
+        stream = ensure_go2rtc_stream(base, dev, client, brand)
+        req = urllib.request.Request(f"{base}/api/webrtc?src={urllib.parse.quote(stream)}", data=offer_sdp)
+        req.add_header("Content-Type", "application/sdp")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return 200, "application/sdp", resp.read()
+    except Exception as e:
+        log.error("go2rtc WebRTC bridge error: %s", e)
+        return 500, "application/json", json.dumps({"ok": False, "error": "go2rtc WebRTC bridge error"}).encode()
 
 
 def load_intercom_devices() -> dict:
@@ -395,6 +548,8 @@ def save_intercom_devices(data: dict):
 
 def _connect_door_station(dev: dict):
     host = dev.get("host", "").strip()
+    if dev.get("brand") == "generic" and dev.get("rtsp_url"):
+        return GenericIntercomClient(dev, ha=HA), "generic"
     if not host:
         return None, None
     brand = dev.get("brand", "auto").lower()
@@ -406,6 +561,8 @@ def _connect_door_station(dev: dict):
     client = None
     detected_brand = None
 
+    if brand == "generic":
+        return GenericIntercomClient(dev, ha=HA), "generic"
     if brand == "hikvision":
         client = HikvisionIntercomClient(host, http_port, rtsp_port, user, pwd)
         detected_brand = "hikvision"
@@ -529,6 +686,18 @@ def broadcast_sse(event_data: dict):
                 if d in _event_subscribers:
                     _event_subscribers.remove(d)
 
+    # wall panels: only what each panel may see (panel_api.event_for_panel)
+    with _state_lock:
+        panels = list(_panel_subscribers)
+        calls = dict(_active_intercom_calls)
+    for q, me, perms in panels:
+        ev = panel_api.event_for_panel(event_data, me, perms, calls)
+        if ev is not None:
+            try:
+                q.put_nowait(f"data: {json.dumps(ev)}\n\n".encode("utf-8"))
+            except Exception:
+                pass
+
 
 def record_visitor_event(event_type: str, details: str = "", snapshot_file: str = None):
     """Save event into JSON history file."""
@@ -609,7 +778,8 @@ def publish_doorbell(ringing: bool, snapshot: str = None, camera: str = None, st
     if not sup_token:
         return
     body = doorbell.sensor_payload(dict(_config_cache), ringing, snapshot, camera, station,
-                                   last_visitors=list(_last_visitors))
+                                   last_visitors=list(_last_visitors),
+                                   call={k: _door_call.get(k) for k in ("state", "station", "since", "by")})
     try:
         import urllib.request
         req = urllib.request.Request(f"http://supervisor/core/api/states/{doorbell.SENSOR}",
@@ -624,8 +794,45 @@ def publish_doorbell(ringing: bool, snapshot: str = None, camera: str = None, st
 _ring_seq = 0
 
 
+def set_door_call(call: dict, station_id: str = None):
+    """Store the door call state and tell the dashboard (SSE) and the wall panels."""
+    global _door_call
+    with _state_lock:
+        _door_call = dict(call, station_id=station_id if call.get("state") != "idle" else None)
+        current = dict(_door_call)
+    broadcast_sse(dict(current, event="door_call"))
+
+
+def do_door_call(action: str, station_id: str = None, by: str = None) -> bool:
+    """answer | reject | hangup the current door call, on the station that rang (or the chosen one)."""
+    global _ring_seq, _call_seq
+    with _state_lock:
+        call = dict(_door_call)
+    sid = station_id or call.get("station_id")
+    client, brand, dev = resolve_door_station(sid)
+    ok = door_call.station_call(client, brand, action)
+    new = door_call.next_state(call, action, station=call.get("station") or dev.get("name"), by=by)
+    if new == call:                                     # already answered elsewhere
+        return ok
+    set_door_call(new, sid or dev.get("id"))
+    _ring_seq += 1                                      # stops the "ringing" timer of this ring
+    publish_doorbell(False)
+    log.info("Door call %s%s (%s)", action, f" by {by}" if by else "", "ok" if ok else "station did not confirm")
+    if action == "answer":
+        _call_seq += 1
+        threading.Timer(door_call.CALL_MAX_SEC, _end_call, args=(_call_seq,)).start()
+    return ok
+
+
+def _end_call(seq: int):
+    if seq == _call_seq and _door_call.get("state") == "answered":
+        do_door_call("hangup", by="timeout")
+
+
 def _end_ring(seq: int):
     if seq == _ring_seq:   # a newer ring keeps the popup open
+        if _door_call.get("state") == "ringing":       # nobody answered
+            set_door_call(door_call.idle())
         publish_doorbell(False)
 
 
@@ -638,6 +845,13 @@ def ensure_open_buttons():
             log.warning("Could not create input_button.%s", oid)
             continue
         ha_ws_command("config/entity_registry/update", entity_id=f"input_button.{oid}", name=f"Open {name}")
+    for action, oid in door_call.CALL_BUTTONS.items():   # answer / end a door call (C13)
+        if oid not in have and ha_ws_command("input_button/create", name=oid,
+                                             icon="mdi:phone" if action == "answer" else "mdi:phone-hangup") is None:
+            log.warning("Could not create input_button.%s", oid)
+            continue
+        ha_ws_command("config/entity_registry/update", entity_id=f"input_button.{oid}",
+                      name=door_call.CALL_BUTTON_NAMES[action])
 
 
 def doorbell_startup():
@@ -936,6 +1150,10 @@ def ha_action_listener_worker():
                         if event.get("event_type") == "call_service":
                             for door in doorbell.pressed_doors(ev_data):
                                 threading.Thread(target=unlock_from_ha, args=(door, "dashboard"), daemon=True).start()
+                            uid = (event.get("context") or {}).get("user_id")
+                            for action in door_call.pressed_call_actions(ev_data):
+                                threading.Thread(target=lambda a=action, u=uid: do_door_call(a, by=ha_user_name(u)),
+                                                 daemon=True).start()
                             return
                         handle_mobile_notification_action(ev_data.get("action"), ev_data)
                 except Exception as err:
@@ -990,11 +1208,12 @@ def on_door_event(event_info: dict):
         # Grab and persist snapshot if enabled
         if _config_cache.get("auto_snapshot_on_ring", True):
             snap = None
-            if _active_client:
+            ring_client = resolve_door_station(event_info.get("station_id"))[0]
+            if ring_client:
                 try:
-                    snap = _active_client.get_snapshot()
+                    snap = ring_client.get_snapshot()
                 except Exception as e:
-                    log.warning("Active client snapshot failed: %s", e)
+                    log.warning("Door station snapshot failed: %s", e)
 
             # Fallback: Home Assistant camera (option doorbell_camera_entity, else door-like cameras)
             sup_token = os.environ.get("SUPERVISOR_TOKEN")
@@ -1036,6 +1255,10 @@ def on_door_event(event_info: dict):
         _ring_seq += 1
         cams = doorbell_camera_candidates()
         remember_visitor(snapshot_filename, event_info.get("station"))
+        if snapshot_filename:
+            event_info["snapshot"] = f"/local/ajnetweb_intercom/{snapshot_filename}"
+        set_door_call(door_call.next_state(_door_call, "ring", station=event_info.get("station")),
+                      event_info.get("station_id"))
         publish_doorbell(True, snapshot_filename, cams[0] if cams else None, event_info.get("station"))
         threading.Timer(doorbell.RING_SHOW_SEC, _end_ring, args=(_ring_seq,)).start()
 
@@ -1061,27 +1284,53 @@ def on_door_event(event_info: dict):
     broadcast_sse(event_info)
 
 
-def event_monitor_worker():
-    """Background loop maintaining connection to door station alert stream."""
+_station_threads = {}  # station id -> (thread, client) listening for that station's rings
+
+
+def station_listen(station_id: str, client, brand: str, dev: dict):
+    """Loop for one door station: keep its event stream open while it is still configured."""
+    name = dev.get("name") or station_id
+
+    def callback(ev: dict):
+        ev = dict(ev)
+        ev.setdefault("station", name)
+        ev["station_id"] = station_id
+        on_door_event(ev)
+
     while True:
         with _state_lock:
-            client = _active_client
-            brand = _client_brand
-
-        if not client:
-            time.sleep(5)
-            continue
-
+            current = _door_clients.get(station_id, {}).get("client")
+        if current is not client:
+            return                                    # station removed or reconnected: its new thread takes over
         try:
             if brand == "hikvision" and hasattr(client, "listen_alert_stream"):
-                client.listen_alert_stream(on_door_event)
+                client.listen_alert_stream(callback)
             elif brand == "dahua" and hasattr(client, "listen_event_manager"):
-                client.listen_event_manager(on_door_event)
+                client.listen_event_manager(callback)
+            elif brand == "generic" and dev.get("ring_entity"):
+                client.listen_ring(callback)
             else:
-                time.sleep(5)
+                time.sleep(30)
+                continue
         except Exception as e:
-            log.warning("Event stream worker error: %s. Reconnecting in 5s...", e)
-        time.sleep(3)
+            log.warning("Event stream of %s: %s. Reconnecting in 5s...", name, e)
+        time.sleep(5)
+
+
+def event_monitor_worker():
+    """Makes sure every enabled door station has its own event listener (rings from any station)."""
+    while True:
+        with _state_lock:
+            stations = dict(_door_clients)
+        for sid, info in stations.items():
+            th, cl = _station_threads.get(sid, (None, None))
+            if th is not None and th.is_alive() and cl is info["client"]:
+                continue
+            th = threading.Thread(target=station_listen, args=(sid, info["client"], info["brand"], info["device"]),
+                                  daemon=True, name=f"intercom-events-{sid}")
+            _station_threads[sid] = (th, info["client"])
+            th.start()
+        time.sleep(5)
 
 
 def start_event_listener():
@@ -1113,6 +1362,14 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_raw(self, status: int, mime: str, data: bytes):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
     def _send_image(self, data: bytes, mime: str = "image/jpeg"):
         self.send_response(200)
         self.send_header("Content-Type", mime)
@@ -1138,6 +1395,227 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
         self.send_error(403, "Open the Door Station studio from the Home Assistant sidebar")
         return False
 
+    # ---------------------------------------------------------------- wall panels (/api/panel/*, C13)
+    def _panel(self, method: str):
+        """LAN route for wall panels, checked with the panel's own Home Assistant token (panel_api.py)."""
+        path = urllib.parse.urlparse(self.path).path
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        if path != self._normalize_path():                # only the plain path, not through ingress
+            self._send_json({"ok": False, "error": "not found"}, status=404)
+            return
+        user, status = PANEL_AUTH.check(self.headers.get("Authorization", ""), self.client_address[0])
+        if status != 200:
+            self.send_response(status)
+            body = json.dumps({"ok": False, "error": "too many wrong tokens, wait a few minutes" if status == 429
+                               else "Home Assistant token missing or not valid"}).encode()
+            self.send_header("Content-Type", "application/json")
+            if status == 401:
+                self.send_header("WWW-Authenticate", "Bearer")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if not LICENSE.allowed():
+            self._send_json({"ok": False, "error": "licence"}, status=403)
+            return
+        doors = list(doorbell.door_names(dict(_config_cache)))
+        perms = panel_api.permissions(user, room_access_users(), doors)
+        me = panel_api.display_id(user)
+        payload, raw = {}, b""
+        if method == "POST":
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > panel_api.MAX_BODY:
+                self._send_json({"ok": False, "error": "body too large"}, status=413)
+                return
+            raw = self.rfile.read(length) if length > 0 else b""
+            if "json" in (self.headers.get("Content-Type") or "json"):
+                try:
+                    payload = json.loads(raw or b"{}")
+                except ValueError:
+                    payload = {}
+                payload = payload if isinstance(payload, dict) else {}
+        route = (method, path[len("/api/panel"):])
+        door_routes = {("GET", "/door/snapshot"), ("POST", "/door/webrtc"), ("POST", "/door/call"),
+                       ("POST", "/door/open")}
+        if route in door_routes and not perms["door_station"]:
+            self._send_json({"ok": False, "error": "door station not allowed for this panel"}, status=403)
+            return
+        if route[1].startswith("/intercom/") and not perms["intercom"]:
+            self._send_json({"ok": False, "error": "intercom not allowed for this panel"}, status=403)
+            return
+
+        if route == ("GET", "/info"):
+            with _state_lock:
+                stations = [{"id": sid, "name": i["device"].get("name") or sid, "brand": i["brand"]}
+                            for sid, i in _door_clients.items()]
+                call = {k: _door_call.get(k) for k in ("state", "station", "station_id", "since", "by")}
+            talk = go2rtc_base() is not None
+            for st in stations:
+                cl = _door_clients.get(st["id"], {}).get("client")
+                st["talk"] = talk and (cl.can_talk() if hasattr(cl, "can_talk") else True)
+            names = doorbell.door_names(dict(_config_cache))
+            self._send_json({"ok": True, "api": panel_api.API_VERSION, "user": user, "display_id": me,
+                             "allow": perms, "doors": [{"door": n, "name": names[n]} for n in perms["open_doors"]],
+                             "stations": stations if perms["door_station"] else [],
+                             "call": call if perms["door_station"] else None, "ice_servers": ice_servers()})
+            return
+        if route == ("GET", "/events"):
+            self._panel_events(me, user)
+            return
+        if route == ("GET", "/door/snapshot"):
+            client = resolve_door_station(query.get("station_id", [None])[0])[0]
+            img = client.get_snapshot() if client else None
+            if img:
+                self._send_image(img)
+            else:
+                self._send_json({"ok": False, "error": "no snapshot"}, status=404)
+            return
+        if route == ("POST", "/door/webrtc"):
+            self._send_raw(*go2rtc_answer(query.get("station_id", [None])[0], raw))
+            return
+        if route == ("POST", "/door/call"):
+            action = payload.get("action")
+            if action not in door_call.ACTIONS:
+                self._send_json({"ok": False, "error": "action must be answer, reject or hangup"}, status=400)
+                return
+            ok = do_door_call(action, payload.get("station_id"), by=user["name"])
+            with _state_lock:
+                call = {k: _door_call.get(k) for k in ("state", "station", "since", "by")}
+            self._send_json({"ok": ok, "call": call})
+            return
+        if route == ("POST", "/door/open"):
+            try:
+                door = int(payload.get("door", 1))
+            except (TypeError, ValueError):
+                door = 0
+            if door not in perms["open_doors"]:
+                self._send_json({"ok": False, "error": "this panel may not open that door"}, status=403)
+                return
+            self._send_json({"ok": bool(unlock_from_ha(door, f"panel {user['name']}")), "door": door})
+            return
+        if route == ("GET", "/intercom/displays"):
+            self._send_json({"ok": True, "me": me, "displays": [panel_api.public_display(d)
+                                                                  for d in get_active_displays() if d.get("id") != me]})
+            return
+        if route == ("POST", "/intercom/status"):
+            prof = _panel_profiles.setdefault(me, {})
+            prof["name"] = panel_api.clean_name(payload.get("name"), prof.get("name") or user["name"])
+            prof["room"] = panel_api.clean_name(payload.get("room"), prof.get("room") or prof["name"])
+            if payload.get("status") in ("available", "busy", "dnd"):
+                prof["status"] = payload["status"]
+            self._panel_register(me, user)
+            self._send_json({"ok": True, "display": panel_api.public_display(_connected_displays.get(me, {}))})
+            return
+        if route == ("POST", "/intercom/call"):
+            to_id = str(payload.get("to_id") or "")
+            target = next((d for d in get_active_displays() if d.get("id") == to_id and d.get("id") != me), None)
+            if not target:
+                self._send_json({"ok": False, "error": "that display is not online"}, status=404)
+                return
+            if target.get("device_type") == "hardware_panel":
+                self._send_json({"ok": False, "error": "hardware indoor stations cannot take panel calls"},
+                                status=400)
+                return
+            prof = _panel_profiles.get(me, {})
+            call_id = f"call_{secrets.token_hex(8)}"
+            rec = {"call_id": call_id, "from_id": me, "from_name": prof.get("name") or user["name"],
+                   "to_id": to_id, "to_name": target.get("name"),
+                   "call_type": "video" if payload.get("call_type") == "video" else "audio",
+                   "state": "ringing", "start_time": time.time()}
+            with _state_lock:
+                _active_intercom_calls[call_id] = rec
+            broadcast_sse(dict(rec, event="intercom_incoming_call", sdp_offer=payload.get("sdp_offer")))
+            notify_homeassistant_event("ajnetweb_room_call_ring", {"call_id": call_id, "from_name": rec["from_name"],
+                                                                    "to_name": rec["to_name"]})
+            self._send_json({"ok": True, "call_id": call_id, "status": "ringing"})
+            return
+        if route in (("POST", "/intercom/answer"), ("POST", "/intercom/ice"), ("POST", "/intercom/hangup")):
+            call_id = str(payload.get("call_id") or "")
+            with _state_lock:
+                call = dict(_active_intercom_calls.get(call_id) or {})
+            other = panel_api.other_side(call, me)
+            if not other:
+                self._send_json({"ok": False, "error": "not your call"}, status=404)
+                return
+            if route[1] == "/intercom/answer":
+                if call.get("to_id") != me:
+                    self._send_json({"ok": False, "error": "only the called display answers"}, status=403)
+                    return
+                with _state_lock:
+                    if call_id in _active_intercom_calls:
+                        _active_intercom_calls[call_id]["state"] = "connected"
+                broadcast_sse({"event": "intercom_call_answered", "call_id": call_id, "from_id": me, "to_id": other,
+                               "sdp_answer": payload.get("sdp_answer")})
+                self._send_json({"ok": True, "call_id": call_id, "status": "connected"})
+            elif route[1] == "/intercom/ice":
+                broadcast_sse({"event": "intercom_ice_candidate", "call_id": call_id, "from_id": me, "to_id": other,
+                               "candidate": payload.get("candidate")})
+                self._send_json({"ok": True})
+            else:
+                with _state_lock:
+                    _active_intercom_calls.pop(call_id, None)
+                broadcast_sse({"event": "intercom_call_ended", "call_id": call_id,
+                               "reason": str(payload.get("reason") or "user_hangup")[:40],
+                               "from_id": call.get("from_id"), "to_id": call.get("to_id")})
+                self._send_json({"ok": True, "call_id": call_id, "status": "ended"})
+            return
+        self._send_json({"ok": False, "error": "not found"}, status=404)
+
+    def _panel_register(self, me: str, user: dict):
+        prof = _panel_profiles.get(me, {})
+        item = {"id": me, "name": prof.get("name") or user["name"], "room": prof.get("room") or prof.get("name"),
+                "device_type": "ajpanel", "status": prof.get("status") or "available", "last_seen": time.time(),
+                "ip": self.client_address[0]}
+        with _state_lock:
+            changed = me not in _connected_displays
+            _connected_displays[me] = item
+        if changed:
+            broadcast_sse({"event": "intercom_display_updated", "display": item, "displays": get_active_displays()})
+
+    def _panel_events(self, me: str, user: dict):
+        """Server-sent events for one panel; while connected the panel is listed as an intercom display."""
+        import queue
+        doors = list(doorbell.door_names(dict(_config_cache)))
+        perms = panel_api.permissions(user, room_access_users(), doors)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        q = queue.Queue(maxsize=50)
+        entry = [q, me, perms]
+        with _state_lock:
+            _panel_subscribers.append(entry)
+        if perms["intercom"]:
+            self._panel_register(me, user)
+        try:
+            hello = {"event": "hello", "display_id": me, "allow": perms}
+            if perms["door_station"]:
+                with _state_lock:
+                    hello["call"] = {k: _door_call.get(k) for k in ("state", "station", "station_id", "since", "by")}
+            self.wfile.write(f"data: {json.dumps(hello)}\n\n".encode())
+            self.wfile.flush()
+            while True:
+                try:
+                    self.wfile.write(q.get(timeout=25))
+                except queue.Empty:
+                    self.wfile.write(b": ping\n\n")
+                    entry[2] = panel_api.permissions(user, room_access_users(), doors)   # Room Access changed?
+                    if entry[2]["intercom"]:
+                        with _state_lock:
+                            if me in _connected_displays:
+                                _connected_displays[me]["last_seen"] = time.time()
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            with _state_lock:
+                if entry in _panel_subscribers:
+                    _panel_subscribers.remove(entry)
+                still = any(e[1] == me for e in _panel_subscribers)
+                gone = not still and _connected_displays.pop(me, None) is not None
+            if gone:
+                broadcast_sse({"event": "intercom_display_updated", "displays": get_active_displays()})
+
     def log_message(self, fmt, *args):
         log.debug("%s - %s", self.client_address[0], fmt % args)
 
@@ -1146,6 +1624,9 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             super().do_HEAD()
 
     def do_GET(self):
+        if self._normalize_path().startswith("/api/panel/"):
+            self._panel("GET")
+            return
         if not self._allowed():
             return
         if ajn_license.handle(self, LICENSE):
@@ -1156,11 +1637,7 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
 
         # ---------------------------------------------------------------- WebRTC Proxy & ICE
         if path == "/api/webrtc/ice":
-            ice_servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
-            extra = (_config_cache.get("stun_server") or "").strip()
-            if extra:
-                ice_servers.append({"urls": [extra if extra.startswith(("stun:", "turn:")) else f"stun:{extra}"]})
-            self._send_json({"ok": True, "iceServers": ice_servers})
+            self._send_json({"ok": True, "iceServers": ice_servers()})
             return
 
         # ---------------------------------------------------------------- Device Discovery (SADP & ONVIF)
@@ -1449,6 +1926,9 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if self._normalize_path().startswith("/api/panel/"):
+            self._panel("POST")
+            return
         if not self._allowed():
             return
         if ajn_license.handle(self, LICENSE):
@@ -1462,28 +1942,7 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
 
         # ---------------------------------------------------------------- WebRTC Proxy (go2rtc bridge)
         if path == "/api/webrtc":
-            st_id = query.get("station_id", [None])[0]
-            client, brand, dev = resolve_door_station(st_id)
-            base = go2rtc_base()
-            if not client or not base:
-                self._send_json({"ok": False, "error": "Live view needs a connected door station and go2rtc "
-                                 "(built into Home Assistant 2024.11+, or the go2rtc add-on)."}, status=503)
-                return
-            try:
-                stream = ensure_go2rtc_stream(base, dev, client, brand)
-                go2rtc_url = f"{base}/api/webrtc?src={urllib.parse.quote(stream)}"
-                sdp_bytes = body.encode("utf-8")
-                req = urllib.request.Request(go2rtc_url, data=sdp_bytes)
-                req.add_header("Content-Type", "application/sdp")
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    ans = resp.read()
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/sdp")
-                    self.end_headers()
-                    self.wfile.write(ans)
-            except Exception as e:
-                log.error("go2rtc WebRTC bridge error: %s", e)
-                self._send_json({"ok": False, "error": f"go2rtc WebRTC bridge error: {e}"}, status=500)
+            self._send_raw(*go2rtc_answer(query.get("station_id", [None])[0], body.encode("utf-8")))
             return
 
         try:
@@ -1541,21 +2000,14 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/call/action":
             action = payload.get("action", "hangUp")  # answer | reject | hangUp
-            with _state_lock:
-                client = _active_client
-                brand = _client_brand
-
-            if not client:
+            act = {"hangUp": "hangup", "hangup": "hangup", "answer": "answer", "reject": "reject"}.get(action)
+            if not resolve_door_station(payload.get("station_id"))[0]:
                 self._send_json({"ok": False, "error": "Door station not connected"}, status=503)
                 return
-
-            ok = False
-            if brand == "hikvision" and hasattr(client, "call_signal"):
-                ok = client.call_signal(action)
-            elif brand == "dahua" and hasattr(client, "hang_up"):
-                ok = client.hang_up()
-
-            self._send_json({"ok": ok, "action": action})
+            if not act:
+                self._send_json({"ok": False, "error": "action must be answer, reject or hangUp"}, status=400)
+                return
+            self._send_json({"ok": do_door_call(act, payload.get("station_id"), by="Studio"), "action": action})
             return
 
         if path == "/api/config":
@@ -1764,13 +2216,14 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             call_id = payload.get("call_id")
             reason = payload.get("reason", "user_hangup")
             with _state_lock:
-                if call_id in _active_intercom_calls:
-                    del _active_intercom_calls[call_id]
+                ended = _active_intercom_calls.pop(call_id, None) or {}
 
             broadcast_sse({
                 "event": "intercom_call_ended",
                 "call_id": call_id,
                 "reason": reason,
+                "from_id": ended.get("from_id"),
+                "to_id": ended.get("to_id"),
             })
             self._send_json({"ok": True, "call_id": call_id, "status": "ended"})
             return
@@ -1893,6 +2346,16 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             cat = payload.get("category", "door_station")  # door_station | indoor_station
             dev_id = payload.get("id") or f"{cat}_{int(time.time()*1000)}"
             host = payload.get("host", "").strip()
+            is_generic = cat == "door_station" and str(payload.get("brand", "")).lower() == "generic"
+            generic = None
+            if is_generic:
+                prev = next((d for d in load_intercom_devices()["door_stations"]
+                             if d.get("id") == payload.get("id")), None)
+                generic, err = intercom_generic.clean_settings(payload, prev)
+                if err:
+                    self._send_json({"ok": False, "error": err}, status=400)
+                    return
+                host = host or urllib.parse.urlsplit(generic["fields"]["rtsp_url"]).hostname or ""
             if not host:
                 self._send_json({"ok": False, "error": "Device host IP is required"}, status=400)
                 return
@@ -1904,6 +2367,8 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             pwd = payload.get("password", "")
             if existing and pwd == "••••••••":
                 pwd = existing.get("password", "")
+            if generic and generic["password"] and not pwd:
+                pwd = generic["password"]                  # password written inside an address: kept here only
 
             updated = {
                 "id": existing["id"] if existing else dev_id,
@@ -1916,6 +2381,10 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                 "password": pwd,
                 "enabled": payload.get("enabled", True),
             }
+            if generic:
+                updated.update(generic["fields"])
+                if generic["username"] and not payload.get("username"):
+                    updated["username"] = generic["username"]
             if cat == "door_station":
                 updated["door_1_name"] = payload.get("door_1_name", "Main Gate")
                 updated["door_2_name"] = payload.get("door_2_name", "Pedestrian Door")
