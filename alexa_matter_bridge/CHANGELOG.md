@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+- **Fixed: the add-on stopped right after starting** with `SUPERVISOR_TOKEN is missing`. The newer Home Assistant
+  base image (3.22, since 1.2.1) starts the add-on with an empty environment unless the start script asks for it, so
+  the Home Assistant token never reached the bridge. The start script now uses `with-contenv`, like the other AJ
+  Netweb add-ons. Nothing to change on your side: update and start.
+
 ## 1.2.1
 - **Moved** into the AJ Netweb add-on repository (`ajnetworksa/aj-netweb-addon`); it had its own repository
   (`ajnetworksa/alexa_bridge`). Sites that installed it from the old repository: back up the Matter commissioning on

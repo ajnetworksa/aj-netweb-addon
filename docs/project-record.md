@@ -17,7 +17,20 @@ Versions at the time of writing:
 | CCTV & NVR Studio | 1.5.0 |
 | Room & Guest Pass Studio | 1.5.0 |
 | Remote Access | 1.4.1 |
-| Alexa Matter Bridge | 1.2.1 (in this repo) |
+| Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Alexa Matter Bridge 1.2.2 – starts again
+
+**Asked for:** the add-on stopped right after start with `[fatal] SUPERVISOR_TOKEN is missing - homeassistant_api
+must be enabled` (it is enabled).
+
+**Done:** `run.sh` started with `#!/usr/bin/env bash`; the 3.22 base image (since 1.2.1) runs the start command
+with an empty environment unless it goes through s6's `with-contenv`, so the token never arrived. Now
+`#!/usr/bin/with-contenv bash` like the other add-ons (helpers and the page server inherit it from `run.sh`).
+
+**Open:** confirm on the lab Pi (start, page opens, devices appear).
 
 ---
 
