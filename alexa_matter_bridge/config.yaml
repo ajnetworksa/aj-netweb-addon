@@ -1,5 +1,5 @@
 name: "Alexa Matter Bridge"
-version: "1.2.1"
+version: "1.2.2"
 slug: "alexa_matter_bridge"
 description: >
   Local Alexa control for Home Assistant through Matter. Pick devices with a
