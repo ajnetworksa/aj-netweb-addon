@@ -38,6 +38,18 @@ if [[ -z "${SERVER}" ]]; then
     die_soft "No server configured. Open the add-on Configuration tab, enter your server address and restart."
     exit 1
 fi
+# The server is always reached over HTTPS by its name, and its certificate is always checked: the agent runs
+# commands it gets from there. Plain http:// and bare IP addresses are refused (no way to check who answers).
+SERVER="${SERVER#https://}"; SERVER="${SERVER%/}"
+SERVER_HOST="${SERVER%%:*}"
+if [[ "${SERVER}" == http://* || "${SERVER}" == */* ]]; then
+    die_soft "Server must be a name like api.your-domain (no http://, no path). Fix it in the Configuration tab and restart."
+    exit 1
+fi
+if [[ "${SERVER_HOST}" =~ ^[0-9.]+$ || "${SERVER_HOST}" == \[* || "${SERVER_HOST}" == localhost ]]; then
+    die_soft "Server ${SERVER} is an IP address or localhost. Use the server name (e.g. api.your-domain) - the certificate is checked against that name. Fix it in the Configuration tab and restart."
+    exit 1
+fi
 LICENSE="$(bashio::config 'license_key' '')"
 LICENSE="$(printf '%s' "${LICENSE}" | tr -d '[:space:]')"
 
@@ -51,27 +63,14 @@ state() { jq -r "$1" "${DATA}/state.json"; }
 
 api_post() {  # api_post <path> <json-file> <out-file> [mtls]  -> prints HTTP status
     local path=$1 body=$2 out=$3 mtls=${4:-}
-    local target="${SERVER}"
-    local scheme="https"
-    local insecure=""
-    if [[ "${target}" =~ ^https?:// ]]; then
-        scheme="${target%%://*}"
-        target="${target#*://}"
-    fi
-    target="${target%/}"
-    local host_only="${target%%:*}"
-    # If connecting to an IP address or if HTTPS check fails on LAN, allow -k
-    if [[ "${host_only}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        insecure="-k"
-    fi
-    local args=(-sS ${insecure} --max-time 30 --retry 2 --retry-delay 3 -o "${out}" -w '%{http_code}'
+    local args=(-sS --proto =https --max-time 30 --retry 2 --retry-delay 3 -o "${out}" -w '%{http_code}'
                 -H 'Content-Type: application/json' --data "@${body}")
     if [[ -n "${mtls}" ]]; then
         args+=(--cert "${DATA}/client.crt" --key "${DATA}/client.key")
     fi
     local err_tmp="/tmp/ajn_curl_err"
     local raw_code
-    raw_code="$(curl "${args[@]}" "${scheme}://${target}${path}" 2>"${err_tmp}" || true)"
+    raw_code="$(curl "${args[@]}" "https://${SERVER}${path}" 2>"${err_tmp}" || true)"
     local code
     code="$(printf '%s' "${raw_code}" | tr -dc '0-9' | tail -c 3)"
     [[ -n "${code}" ]] || code="000"
@@ -216,16 +215,6 @@ render_frpc() {
     user="$(state .tunnel.user)"; token="$(state .tunnel.token)"; ptoken="$(state .tunnel.platform_token)"
     sub="$(state .subdomain)"
 
-    # If SERVER was configured as a direct LAN IP, route the tunnel TCP connection directly to it
-    local target="${SERVER}"
-    if [[ "${target}" =~ ^https?:// ]]; then
-        target="${target#*://}"
-    fi
-    local host_only="${target%%:*}"
-    if [[ "${host_only}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        bashio::log.info "Routing tunnel directly to LAN server IP: ${host_only}"
-        addr="${host_only}"
-    fi
 
     cat > "${f}" <<EOF
 serverAddr = "${addr}"

@@ -202,22 +202,14 @@ def supervisor(method: str, path: str, body: dict | None = None, timeout: int = 
 
 
 def _get_server_url(path: str) -> str:
-    s = SERVER
-    if not s.startswith("http://") and not s.startswith("https://"):
-        s = f"https://{s}"
-    return f"{s.rstrip('/')}{path}"
+    """Always HTTPS (run.sh refuses http:// and IP addresses before the agent starts)."""
+    s = SERVER.split("://", 1)[1] if "://" in SERVER else SERVER
+    return f"https://{s.rstrip('/')}{path}"
 
 
 def _get_ssl_context() -> ssl.SSLContext:
+    """The server's certificate and name are always checked: commands come from there."""
     ctx = ssl.create_default_context()
-    s = SERVER
-    if "://" in s:
-        s = s.split("://", 1)[1]
-    host = s.split("/")[0].split(":")[0]
-    import re
-    if re.match(r"^\d+\.\d+\.\d+\.\d+$", host) or host in ("localhost", "127.0.0.1"):
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
     if os.path.exists(f"{DATA}/client.crt") and os.path.exists(f"{DATA}/client.key"):
         ctx.load_cert_chain(f"{DATA}/client.crt", f"{DATA}/client.key")   # re-read: survives renewals
     return ctx

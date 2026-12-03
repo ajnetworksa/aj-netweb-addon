@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.2 - The server's certificate is always checked
+- **Security:** when the server was set to an IP address, the agent switched certificate checks off (activation,
+  commands, backups). Anyone on the same network could then pretend to be the AJ Netweb server, receive the licence
+  key and send commands to this Home Assistant. Now the certificate and name are always checked, and only HTTPS is
+  used.
+- The `server` option must be a name (e.g. `api.your-domain`); an IP address, `localhost` or `http://` is refused
+  with a clear message on the add-on page. Sites using the default server change nothing.
+
 ## 1.4.1 - status page ping works on every site
 - **Fix: "Ping: …" / Server Ping "—" never showed a value on some sites.** The ping dialled the hub address from
   activation, while the tunnel may use a different one (a LAN server address set in the `server` option, as on
