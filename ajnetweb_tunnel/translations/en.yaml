@@ -31,4 +31,6 @@ configuration:
     name: Log level
   server:
     name: Server (advanced)
-    description: Only change this if AJ Netweb support asks you to.
+    description: >-
+      Only change this if AJ Netweb support asks you to. Always the server name (e.g. api.your-domain),
+      never an IP address - the server's certificate is checked against that name.

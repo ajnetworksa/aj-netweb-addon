@@ -16,8 +16,24 @@ Versions at the time of writing:
 | Intercom & Door Station | 1.10.0 |
 | CCTV & NVR Studio | 1.5.0 |
 | Room & Guest Pass Studio | 1.5.0 |
-| Remote Access | 1.4.1 |
+| Remote Access | 1.4.2 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Remote Access 1.4.2 – the server's certificate is always checked
+
+**Asked for:** remove the "no certificate check when the server is an IP address" path (found while the lab Pi could
+not reach the new platform at `192.168.8.202`).
+
+**Done:** `run.sh` (`curl -k` for IP servers, `http://` allowed), `agent.py` (`CERT_NONE` for IP/localhost on the
+command channel) and `features.py` `ServerConn` (backups/transfers) no longer skip checks; curl is limited to HTTPS
+(`--proto =https`). `server` must be a name: IP addresses, `localhost`, `http://` and paths are refused with a message
+on the add-on page. The frpc "route to the LAN IP" shortcut is gone (frpc always verified the server anyway).
+Tests: `tests/test_tunnel_tls.py`.
+
+**Decisions:** no option to switch checks off, not even for the lab – a lab platform needs a real certificate
+(Let's Encrypt via Cloudflare DNS) and the name resolving on the LAN.
 
 ---
 
