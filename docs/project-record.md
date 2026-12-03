@@ -12,12 +12,30 @@ Versions at the time of writing:
 | Product | Version |
 |---|---|
 | Dashboard Suite + UI kit | 3.19.0 |
-| Prayer & Adhan | 1.4.1 |
+| Prayer & Adhan | 1.4.2 |
 | Intercom & Door Station | 1.10.0 |
 | CCTV & NVR Studio | 1.5.0 |
 | Room & Guest Pass Studio | 1.5.0 |
 | Remote Access | 1.4.2 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Prayer & Adhan 1.4.2 – the adhan no longer starts over on wall panels
+
+**Asked for:** the adhan repeated again after it finished (site on DLNA wall panels, directly from HA).
+
+**Found:** 1.4.1's `finish_plain` stopped a plain player only while HA showed it playing our file. The panels'
+Judian renderer (`com.judian.jdmediarender`) sends HA no state updates, so HA kept "idle" – or the silent track AJ
+Panel's `DlnaMetaBridge` pushes for the song display – and the add-on left the looping player alone. (AJ Panel's
+bridge itself only sends Play/Pause to follow Music Assistant; it does not restart the adhan.)
+
+**Done:** `player.py` – at the end every plain player is stopped (pause if it cannot stop) unless HA shows other
+media **and** heard from the player after the adhan started (`last_updated`); a player HA does not show playing gets
+4 s extra before the stop; then `_watch` checks the players every 2 s for 3 minutes and stops one that plays our file
+again (ends at once when a new playback starts, ignores other media). Tests: `tests/test_adhan_player.py`.
+
+**Open:** confirm at the next prayers on the lab panels (log line `stopped media_player.… after the adhan`).
 
 ---
 

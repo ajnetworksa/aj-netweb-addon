@@ -7,7 +7,9 @@ Adhan playback on Home Assistant speakers, using the most native method each one
 2. Players with the "announce" feature (Sonos, Cast, ...) -> media_player.play_media(announce=true)
    (the integration ducks/resumes the current music itself).
 3. Anything else -> repeat off, set volume, play_media, wait for the length of the file, stop the player
-   (so a player in repeat/loop mode does not start the adhan again), restore repeat and volume.
+   (so a player in repeat/loop mode does not start the adhan again), restore repeat and volume, and watch it for
+   a few minutes: if it starts our file again, it is stopped again. Cheap DLNA renderers (e.g. the wall panels'
+   own player) often send Home Assistant no state updates, so the stop does not wait for HA to say "playing".
 
 TVs/players listed in "pause during adhan" are paused first and resumed afterwards.
 """
@@ -35,8 +37,11 @@ FEATURE_STOP = 4096
 FEATURE_REPEAT_SET = 262144
 FEATURE_ANNOUNCE = 1048576
 FINISH_GRACE = 15.0   # extra seconds a plain player may need to finish the file before it is stopped
+NO_STATE_GRACE = 4.0  # a player HA does not show playing (no state updates) gets this long before it is stopped
+WATCH_AFTER = 180.0   # after the stop, plain players are watched this long for the file starting over
 _lock = threading.Lock()
 _stop = threading.Event()
+_gen = 0              # playback generation: a new play() ends the watch of the previous one
 
 
 def duration_of(path: str, default: float = 180.0) -> float:
@@ -74,8 +79,10 @@ def stop():
 def play(url: str, path: str, targets: List[str], volume: float, pause: List[str],
          resume_after: float = 2.0) -> Dict[str, str]:
     """Play one audio file on all targets in parallel. Returns per-entity method/result."""
+    global _gen
     with _lock:
         _stop.clear()
+        _gen += 1
         all_states = ha.states()
         length = duration_of(path)
         results: Dict[str, str] = {}
@@ -128,6 +135,7 @@ def play(url: str, path: str, targets: List[str], volume: float, pause: List[str
                 log.error("adhan on %s failed: %s", eid, e)
 
         # wait for the adhan to finish (or a stop request), then restore
+        started = time.time()
         _stop.wait(length + 1.5)
         if _stop.is_set():
             for eid, method in results.items():
@@ -139,7 +147,7 @@ def play(url: str, path: str, targets: List[str], volume: float, pause: List[str
         else:
             # announce / Music Assistant end and resume by themselves; a plain player is stopped here once the
             # file is over, otherwise repeat/loop mode (many DLNA renderers default to it) starts it again
-            finish_plain([e for e, m in results.items() if m == "play_media"], url, length)
+            finish_plain([e for e, m in results.items() if m == "play_media"], url, length, started)
         for eid, rep in restore_repeat.items():
             try:
                 ha.call_service("media_player", "repeat_set", {"entity_id": eid, "repeat": rep})
@@ -161,17 +169,47 @@ def play(url: str, path: str, targets: List[str], volume: float, pause: List[str
         return results
 
 
+def _same_file(cid, url: str) -> bool:
+    # DLNA renderers often report the URL decoded, re-encoded or with a query string -> compare file names
+    def name(u):
+        return os.path.basename(urllib.parse.unquote(urllib.parse.urlsplit(str(u)).path)).lower()
+    return cid == url or name(cid) == name(url)
+
+
 def _still_ours(st: dict, url: str) -> bool:
     """The player is still busy with our file (not something the family started meanwhile)."""
     if not st or st.get("state") not in ("playing", "paused", "buffering", "on"):
         return False
     cid = (st.get("attributes") or {}).get("media_content_id")
-    if not cid:
-        return True
-    # DLNA renderers often report the URL decoded, re-encoded or with a query string -> compare file names
-    def name(u):
-        return os.path.basename(urllib.parse.unquote(urllib.parse.urlsplit(str(u)).path)).lower()
-    return cid == url or name(cid) == name(url)
+    return not cid or _same_file(cid, url)
+
+
+def _fresh(st: dict, since: float) -> bool:
+    """HA updated this player after `since` (a renderer without state updates keeps showing old media)."""
+    try:
+        upd = datetime.fromisoformat(str((st or {}).get("last_updated") or "").replace("Z", "+00:00"))
+        return upd.timestamp() >= since
+    except ValueError:
+        return True                        # no timestamp (tests, old HA): trust what is shown
+
+
+def _other_media(st: dict, url: str, since: float = 0.0) -> bool:
+    """Home Assistant clearly shows something else on the player (the family started other media).
+    Only trusted when HA heard from the player after the adhan started - otherwise it may still show e.g. the
+    silent track AJ Panel gives the Judian player for the song display."""
+    cid = ((st or {}).get("attributes") or {}).get("media_content_id")
+    return bool(cid) and not _same_file(cid, url) and _fresh(st, since)
+
+
+def _halt(eid: str, st: dict, why: str) -> None:
+    try:
+        if (((st or {}).get("attributes") or {}).get("supported_features") or 0) & FEATURE_STOP:
+            ha.call_service("media_player", "media_stop", {"entity_id": eid})
+        else:
+            ha.call_service("media_player", "media_pause", {"entity_id": eid})
+        log.info("stopped %s %s", eid, why)
+    except ha.HAError as e:
+        log.warning("stop %s %s: %s", eid, why, e)
 
 
 def _near_end(st: dict, length: float) -> bool:
@@ -189,29 +227,47 @@ def _near_end(st: dict, length: float) -> bool:
     return pos >= dur - 1.0 or pos < min(10.0, dur / 2)
 
 
-def finish_plain(eids: List[str], url: str, length: float) -> None:
-    """Stop plain players once our file is over (give a slow-starting player up to FINISH_GRACE s more)."""
+def finish_plain(eids: List[str], url: str, length: float, started: float = 0.0) -> None:
+    """Stop plain players once our file is over, then watch them for the file starting over (loop/repeat).
+
+    A player is left alone only when Home Assistant clearly shows other media on it. One that HA still calls
+    idle is stopped too: many DLNA renderers send no state updates, so HA does not see them looping.
+    """
     pending = list(eids)
     deadline = time.time() + FINISH_GRACE
+    blind_deadline = time.time() + min(NO_STATE_GRACE, FINISH_GRACE)   # HA shows nothing: may have started late
     while pending:
         all_states = ha.states()
+        now = time.time()
         for eid in list(pending):
             st = all_states.get(eid)
-            if not _still_ours(st, url):
-                pending.remove(eid)        # finished by itself, or someone is playing something else now
-            elif _near_end(st, length) or time.time() >= deadline:
-                try:
-                    if ((st.get("attributes") or {}).get("supported_features") or 0) & FEATURE_STOP:
-                        ha.call_service("media_player", "media_stop", {"entity_id": eid})
-                    else:
-                        ha.call_service("media_player", "media_pause", {"entity_id": eid})
-                    log.info("stopped %s after the adhan (repeat/loop safety)", eid)
-                except ha.HAError as e:
-                    log.warning("stop %s after adhan: %s", eid, e)
+            if _other_media(st, url, started):
+                pending.remove(eid)        # someone is playing something else now
+            elif (_near_end(st, length) or now >= deadline) if _still_ours(st, url) else now >= blind_deadline:
+                _halt(eid, st, "after the adhan (repeat/loop safety)")
                 pending.remove(eid)
-        if pending:
-            if _stop.wait(1.0):
-                return
+        if pending and _stop.wait(1.0):
+            return
+    if eids and not _stop.is_set():
+        threading.Thread(target=_watch, args=(list(eids), url, _gen), daemon=True, name="adhan-watch").start()
+
+
+def _watch(eids: List[str], url: str, gen: int, period: float = 2.0) -> None:
+    """For WATCH_AFTER seconds: a player that starts our file again (loop) is stopped again."""
+    end = time.time() + WATCH_AFTER
+    while time.time() < end and gen == _gen and not _stop.is_set():
+        if _stop.wait(period) or gen != _gen:
+            return
+        try:
+            all_states = ha.states()
+        except Exception as e:  # noqa: BLE001 - the watch must never crash
+            log.debug("adhan watch: %s", e)
+            continue
+        for eid in eids:
+            st = all_states.get(eid) or {}
+            cid = (st.get("attributes") or {}).get("media_content_id")
+            if st.get("state") in ("playing", "buffering") and cid and _same_file(cid, url):
+                _halt(eid, st, "- the adhan started again by itself")
 
 
 def play_media(url: str, targets: List[str], volume: float) -> Dict[str, str]:
