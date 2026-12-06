@@ -4,7 +4,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-globalThis.window = { location: { pathname: "/lovelace/home" }, matchMedia: null };
+// just enough browser for the strategy and the card modules it imports (no DOM is rendered here)
+const store = new Map();
+globalThis.window = { location: { pathname: "/lovelace/home" }, matchMedia: null,
+  addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; },
+  localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } };
+globalThis.localStorage = window.localStorage;
+globalThis.HTMLElement ??= class {};
+globalThis.customElements ??= { define() {}, get() { return undefined; }, whenDefined: () => Promise.resolve() };
 // values esbuild fills in at build time (build.mjs): developer build, licence not enforced
 Object.assign(globalThis, { __VERSION__: "test", __AJN_PUBKEY__: "", __AJN_ENFORCED__: false });
 const { generateDashboard, doorHelpersBlocked, userFeatures } = await import("../src/strategy/dashboard.js");
