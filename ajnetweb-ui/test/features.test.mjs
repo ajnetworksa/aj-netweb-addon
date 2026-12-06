@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 globalThis.window = { location: { pathname: "/lovelace/home" }, matchMedia: null };
+// values esbuild fills in at build time (build.mjs): developer build, licence not enforced
+Object.assign(globalThis, { __VERSION__: "test", __AJN_PUBKEY__: "", __AJN_ENFORCED__: false });
 const { generateDashboard, doorHelpersBlocked, userFeatures } = await import("../src/strategy/dashboard.js");
 
 const house = JSON.parse(readFileSync(new URL("../dev/sample-house.json", import.meta.url)));
