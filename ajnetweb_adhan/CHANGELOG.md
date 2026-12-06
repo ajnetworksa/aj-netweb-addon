@@ -1,5 +1,14 @@
 # Changelog - AJ Netweb Prayer & Adhan
 
+## 1.4.2 - the adhan no longer starts over on wall panels
+- **Fix: the adhan still repeated on some DLNA speakers** (e.g. the wall panels' own Judian player). 1.4.1 stopped a
+  speaker only when Home Assistant showed it still playing the adhan – but these players send Home Assistant no
+  updates, so it kept showing "idle" (or an old track) while the adhan looped. Now every plain speaker is stopped
+  when the adhan is over (with up to 4 s extra for one that started late), unless Home Assistant has *fresh* news that
+  someone started something else on it.
+- For 3 minutes afterwards the speakers are watched: one that starts the adhan again by itself is stopped again.
+  The dua and the Quran after Fajr are not affected.
+
 ## 1.4.1 - adhan no longer repeats on looping speakers
 - **Fix: the adhan started again when it finished** on speakers that are neither Music Assistant nor "announce"
   speakers (DLNA renderers such as the wall panels' own players, many TVs): those were sent the file and then left
