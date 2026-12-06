@@ -21,6 +21,22 @@ Versions at the time of writing:
 
 ---
 
+## Dashboard Suite 3.20.0 – Room Access panel features on the dashboard (O14)
+
+**Asked for:** INTEGRATION.md O14 – the AJ Netweb dashboard should apply C2 `features` like the AJ Panel app.
+
+**Done:** `strategy/dashboard.js`: `accessRule()` / `userFeatures()` (sensor wins over the Studio `room_access`, id then
+name), `doorHelpersBlocked()`. Cameras `none` / list / `all` (whole-house model built only when needed) / default rooms;
+`door_station: false` → no doorbell popup, no doorbell in the bell, open/answer helpers excluded from the model;
+`open_doors` → doorbell card option `doors` + other doors' helpers excluded; `notifications` `none` / `all` / rooms.
+Admins and users without features: unchanged. `intercom` has nothing to switch on the dashboard. Doorbell card: new
+option `doors`. Tests: `ajnetweb-ui/test/features.test.mjs` (real strategy on `dev/sample-house.json`, 8 cases), run in
+CI (`node --test`). Bundle built with the pinned esbuild 0.24.2.
+
+**Open:** look at it with a restricted user in the lab (phone + Companion app).
+
+---
+
 ## Prayer & Adhan 1.4.2 – the adhan no longer starts over on wall panels
 
 **Asked for:** the adhan repeated again after it finished (site on DLNA wall panels, directly from HA).
