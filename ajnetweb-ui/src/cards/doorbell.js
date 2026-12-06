@@ -3,6 +3,8 @@
 //   entity: sensor.ajnetweb_doorbell   (published by the Intercom add-on, see ajnetweb_intercom/doorbell.py)
 //   camera: camera.gate                optional: overrides the camera the add-on suggests
 //   sound: true                        short chime when the popup opens
+//   doors: [1, 2]                      optional: only these doors get an "Open" button ([] = none); set by the
+//                                      strategy from the user's Room Access features (open_doors, C2)
 // The sensor says "ringing" for about a minute after a ring; its attributes carry the doors (with the
 // input_button helper that opens each one), the snapshot and the camera. "Open" presses that helper,
 // which any HA user may do; the add-on then opens the door. The strategy adds this card to every view
@@ -141,7 +143,9 @@ class AjnetwebDoorbellPopup extends HTMLElement {
 
   _render() {
     const a = (this._state() || {}).attributes || {};
-    const doors = Array.isArray(a.doors) ? a.doors.filter((d) => d && d.button && this._hass.states[d.button]) : [];
+    const only = Array.isArray(this._config.doors) ? this._config.doors.map(Number) : null;
+    const doors = Array.isArray(a.doors) ? a.doors.filter((d) => d && d.button && this._hass.states[d.button]
+      && (!only || only.includes(Number(d.door)))) : [];
     const where = (doors[0] && doors[0].name) || a.station || this._t("door_station");
     const lang = langOf(this._hass, this._config.language);
     this.dir = lang === "ar" ? "rtl" : "ltr";
@@ -206,7 +210,7 @@ class AjnetwebDoorbellPopup extends HTMLElement {
           ${doors.map((d, i) => `<button class="btn open" data-i="${i}"><ha-icon icon="mdi:door-open"></ha-icon><span>${esc(this._t("open_door", { door: d.name }))}</span></button>`).join("")}
           <button class="btn dismiss"><ha-icon icon="mdi:bell-off-outline"></ha-icon>${esc(this._t("dismiss"))}</button>
         </div>
-        ${doors.length ? "" : `<div class="note">${esc(this._t("doorbell_no_open"))}</div>`}
+        ${doors.length || only ? "" : `<div class="note">${esc(this._t("doorbell_no_open"))}</div>`}
       </div>`;
     const sr = this.shadowRoot;
     // a stream that can't play (camera asleep, proxy error) becomes a refreshing snapshot

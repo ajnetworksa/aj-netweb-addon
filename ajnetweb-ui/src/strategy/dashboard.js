@@ -30,6 +30,12 @@
 //   room_access: { <user id or name>: { areas: [area ids], home: area id } }   rooms a non-admin user (or a
 //           wall tablet's user) may see and control; home = the room the device belongs to (shown first).
 //           The Room & Guest Pass add-on publishes the same as sensor.ajnetweb_room_access (it wins).
+//           Its users.<id>.features (INTEGRATION.md C2 addition) are applied too, for non-admins:
+//             cameras: all | rooms | none | [camera ids]   (default rooms = the cameras of the user's rooms)
+//             door_station: false  -> no doorbell popup, no doorbell in the bell, open/answer helpers hidden
+//             open_doors: [1, 2]   -> only these doors' Open buttons / helpers ([] = none; default all)
+//             notifications: all | rooms | none   (the bell: whole house, the user's rooms, or no bell)
+//           intercom has nothing to switch on the dashboard.
 //   house_modes: { entity, names: { away: "Out" }, icons: {...}, confirm: [away, night] } | false   house modes
 //           chip row ("modes" band). Default: shown when input_select.ajnetweb_house_mode exists (the Dashboard
 //           Suite creates it with Studio → House modes). Room-scoped users never get it.
@@ -97,10 +103,16 @@ export async function generateDashboard(config, rawHass) {
   const path = (p) => `${base}/${p}`;
   // room-scoped users (family members, staff, a room's wall tablet): only their rooms are built at all
   const scope = roomAccess(cfg, hass);
+  // what this user may see beyond rooms (cameras, door station, doors, bell) - {} = everything as before
+  const feats = userFeatures(cfg, hass);
+  const exclude = [...(cfg.exclude_entities || []), ...doorHelpersBlocked(hass, feats)];
   const hiddenAreas = [...(cfg.hidden_areas || []),
     ...(scope ? Object.keys(hass.areas || {}).filter((a) => !scope.areas.includes(a)) : [])];
-  const model = buildModel(hass, { exclude_entities: cfg.exclude_entities, hidden_areas: hiddenAreas,
+  const model = buildModel(hass, { exclude_entities: exclude, hidden_areas: hiddenAreas,
                                    ...(scope ? { include_unassigned: false } : {}) });
+  // the whole house (for cameras: "all" / notifications: "all" of a room-scoped user), built only when needed
+  let wholeModel = scope ? null : model;
+  const whole = () => wholeModel || (wholeModel = buildModel(hass, { exclude_entities: exclude, hidden_areas: cfg.hidden_areas }));
   // room order from the Studio (drag and drop); rooms not in the list keep their place after it
   const roomOrder = [...(scope && scope.home ? [scope.home] : []), ...(Array.isArray(cfg.room_order) ? cfg.room_order : [])];
   const rank = (r, i) => { const k = roomOrder.indexOf(r.id); return k >= 0 ? k : 1000 + i; };
@@ -122,6 +134,16 @@ export async function generateDashboard(config, rawHass) {
   }
   const all = (g) => rooms.flatMap((r) => r[g]);
   const ids = (g, domain) => all(g).filter((e) => !domain || e.domain === domain).map((e) => e.entity_id);
+  // cameras this user may see: null = the cameras of their rooms (default), else exactly this list
+  const camAllowed = (() => {
+    const c = feats.cameras;
+    if (c === "none") return [];
+    if (c !== "all" && !Array.isArray(c)) return null;
+    const list = whole().rooms.flatMap((r) => r.cameras);
+    return Array.isArray(c) ? list.filter((e) => c.includes(e.entity_id)) : list;
+  })();
+  const cams = () => camAllowed || all("cameras");
+  const camOk = camAllowed ? new Set(camAllowed.map((e) => e.entity_id)) : null;
   const roomPath = (r) => path(`room-${slug(r.id)}`);
   const withLang = (c) => (cfg.language ? Object.assign(c, { language: cfg.language }) : c);
 
@@ -176,7 +198,7 @@ export async function generateDashboard(config, rawHass) {
         // the gate / garage / lock of the same area right on the picture
         // (only on the first camera of each area, so several cameras of one area don't repeat them)
         ...(() => {
-          const first = all("cameras").find((c) => c.area_id === e.area_id);
+          const first = cams().find((c) => c.area_id === e.area_id);
           if (e.area_id === "unassigned" || !first || first.entity_id !== e.entity_id) return {};
           const ctl = all("access").filter((a) => a.area_id === e.area_id).slice(0, 2).map((a) => a.entity_id);
           return ctl.length ? { controls: ctl } : {};
@@ -228,14 +250,17 @@ export async function generateDashboard(config, rawHass) {
 
   // the header bell: doorbell rings, alarm changes, leaks/smoke/gas, doors, gates and garages (not windows)
   const notifications = (() => {
-    if (cfg.notifications === false) return null;
-    const doors = ids("openings").filter((id) => {
+    if (cfg.notifications === false || feats.notifications === "none") return null;
+    // "all": the whole house for a room-scoped user; default / "rooms": the user's rooms
+    const gids = feats.notifications === "all" && scope
+      ? (g) => whole().rooms.flatMap((r) => r[g]).map((e) => e.entity_id) : (g) => ids(g);
+    const doors = gids("openings").filter((id) => {
       const a = (hass.states[id] || {}).attributes || {};
       return ["door", "garage_door"].includes(a.device_class) || /gate|بوابة/i.test(`${id} ${a.friendly_name || ""}`);
     });
-    const n = { ...(hass.states["sensor.ajnetweb_doorbell"] ? { doorbell: "sensor.ajnetweb_doorbell" } : {}),
-                ...(ids("alarms").length ? { alarms: ids("alarms") } : {}),
-                ...(ids("safety").length ? { safety: ids("safety") } : {}), ...(doors.length ? { openings: doors } : {}) };
+    const n = { ...(hass.states["sensor.ajnetweb_doorbell"] && feats.door_station !== false ? { doorbell: "sensor.ajnetweb_doorbell" } : {}),
+                ...(gids("alarms").length ? { alarms: gids("alarms") } : {}),
+                ...(gids("safety").length ? { safety: gids("safety") } : {}), ...(doors.length ? { openings: doors } : {}) };
     return Object.keys(n).length ? n : null;
   })();
 
@@ -424,7 +449,7 @@ export async function generateDashboard(config, rawHass) {
     // cameras: wide screens get balanced rows of large pictures (4 -> 4, 5 -> 3+2, 6 -> 3+3, 7 -> 4+3,
     // 8 -> 4+4); phones two per row. Wall Panel: live video if enabled.
     const camPick = Array.isArray(cfg.cameras) && cfg.cameras.length
-      ? cfg.cameras.map((id) => all("cameras").find((c) => c.entity_id === id)).filter(Boolean) : all("cameras");
+      ? cfg.cameras.map((id) => cams().find((c) => c.entity_id === id)).filter(Boolean) : cams();
     const camList = camPick.slice(0, panel ? 8 : (Number(cfg.home_cameras) || 4));
     const live = panel && cfg.panel_live_cameras !== false;
     const camRows = [];
@@ -509,8 +534,8 @@ export async function generateDashboard(config, rawHass) {
     });
     views.push(view(t("security"), "security", "mdi:shield-home", sec));
   }
-  if (on("cameras") && all("cameras").length) {
-    views.push(view(t("cameras"), "cameras", "mdi:cctv", [section(all("cameras").map((c) => camera(c, !!cfg.cameras_live)), 4)]));
+  if (on("cameras") && cams().length) {
+    views.push(view(t("cameras"), "cameras", "mdi:cctv", [section(cams().map((c) => camera(c, !!cfg.cameras_live)), 4)]));
   }
   const maAddon = cfg.music !== false && cfg.music_library !== false ? musicAssistantAddon(hass) : null;
   if (on("media") && (players.length || all("media").length || maAddon)) {
@@ -531,7 +556,8 @@ export async function generateDashboard(config, rawHass) {
 
   // room pages (opened from room cards with a long-press, or with room_tap: navigate)
   views.push(...myPages);
-  rooms.forEach((r) => views.push(roomView(r, { t, view, section, heading, device, camera, actions, path, roomGraph })));
+  rooms.forEach((r) => views.push(roomView(camOk ? { ...r, cameras: r.cameras.filter((e) => camOk.has(e.entity_id)) } : r,
+    { t, view, section, heading, device, camera, actions, path, roomGraph })));
 
   // floating navigation bar on the main views
   if (cfg.navbar !== false) {
@@ -545,10 +571,11 @@ export async function generateDashboard(config, rawHass) {
       ...(menu ? { menu } : {}), ...(hideHeader ? {} : { hide_wide: true }), grid_options: { columns: "full" } })], 4)));
   }
   // doorbell popup (camera + Open door) on every page, for the people the kiosk rule allows
-  if (hass.states["sensor.ajnetweb_doorbell"] && allowed(kiosk.doorbell, hass, "all")) {
+  if (hass.states["sensor.ajnetweb_doorbell"] && allowed(kiosk.doorbell, hass, "all") && feats.door_station !== false) {
     views.forEach((v) => {
       const last = v.sections[v.sections.length - 1];
-      const watcher = withLang({ type: "custom:ajnetweb-doorbell-card", entity: "sensor.ajnetweb_doorbell", grid_options: { columns: "full" } });
+      const watcher = withLang({ type: "custom:ajnetweb-doorbell-card", entity: "sensor.ajnetweb_doorbell",
+        ...(Array.isArray(feats.open_doors) ? { doors: feats.open_doors } : {}), grid_options: { columns: "full" } });
       if (last) last.cards.push(watcher); else v.sections.push(section([watcher], 4));
     });
   }
@@ -586,13 +613,34 @@ export async function generateDashboard(config, rawHass) {
   }
 }
 
-/** This user's room rules, or null (admins and unrestricted users see the whole home). */
-function roomAccess(cfg, hass) {
+/** This user's Room Access entry (sensor.ajnetweb_room_access wins over the Studio option), or null.
+ *  Matched by user id, then display name (case-insensitive) - INTEGRATION.md C2. Admins: null. */
+function accessRule(cfg, hass) {
   const u = hass.user || {};
   if (u.is_admin) return null;
   const sensor = hass.states["sensor.ajnetweb_room_access"];
   const users = Object.assign({}, cfg.room_access || {}, (sensor && sensor.attributes.users) || {});
-  const rule = users[u.id] || users[u.name] || Object.entries(users).find(([k]) => String(k).toLowerCase() === String(u.name || "").toLowerCase())?.[1];
+  return users[u.id] || users[u.name] || Object.entries(users).find(([k]) => String(k).toLowerCase() === String(u.name || "").toLowerCase())?.[1] || null;
+}
+
+/** This user's panel features (C2 addition) - {} when there are none (admins: always {}). */
+export function userFeatures(cfg, hass) {
+  const f = (accessRule(cfg, hass) || {}).features;
+  return f && typeof f === "object" && !Array.isArray(f) ? f : {};
+}
+
+/** Door-station helpers this user may not press (open doors not allowed, or no door station at all). */
+export function doorHelpersBlocked(hass, feats) {
+  const helpers = Object.keys(hass.states || {}).filter((id) => /^input_button\.ajnetweb_(?:open_door_\d+|call_answer|call_hangup)$/.test(id));
+  if (feats.door_station === false) return helpers;
+  if (!Array.isArray(feats.open_doors)) return [];
+  const ok = feats.open_doors.map(Number);
+  return helpers.filter((id) => /open_door_\d+$/.test(id) && !ok.includes(Number(id.split("_").pop())));
+}
+
+/** This user's room rules, or null (admins and unrestricted users see the whole home). */
+function roomAccess(cfg, hass) {
+  const rule = accessRule(cfg, hass);
   if (!rule) return null;
   const known = (a) => !hass.areas || hass.areas[a];
   const areas = (Array.isArray(rule.areas) ? rule.areas : []).filter(known);
