@@ -11,13 +11,29 @@ Versions at the time of writing:
 
 | Product | Version |
 |---|---|
-| Dashboard Suite + UI kit | 3.19.0 |
+| Dashboard Suite + UI kit | 3.20.0 |
 | Prayer & Adhan | 1.4.2 |
 | Intercom & Door Station | 1.10.0 |
 | CCTV & NVR Studio | 1.5.0 |
 | Room & Guest Pass Studio | 1.5.0 |
 | Remote Access | 1.4.2 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Dashboard Suite 3.20.0 – Room Access panel features on the dashboard (O14)
+
+**Asked for:** INTEGRATION.md O14 – the AJ Netweb dashboard should apply C2 `features` like the AJ Panel app.
+
+**Done:** `strategy/dashboard.js`: `accessRule()` / `userFeatures()` (sensor wins over the Studio `room_access`, id then
+name), `doorHelpersBlocked()`. Cameras `none` / list / `all` (whole-house model built only when needed) / default rooms;
+`door_station: false` → no doorbell popup, no doorbell in the bell, open/answer helpers excluded from the model;
+`open_doors` → doorbell card option `doors` + other doors' helpers excluded; `notifications` `none` / `all` / rooms.
+Admins and users without features: unchanged. `intercom` has nothing to switch on the dashboard. Doorbell card: new
+option `doors`. Tests: `ajnetweb-ui/test/features.test.mjs` (real strategy on `dev/sample-house.json`, 8 cases), run in
+CI (`node --test`). Bundle built with the pinned esbuild 0.24.2.
+
+**Open:** look at it with a restricted user in the lab (phone + Companion app).
 
 ---
 

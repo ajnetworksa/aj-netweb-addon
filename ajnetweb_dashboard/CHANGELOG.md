@@ -1,5 +1,16 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.20.0 - Room Access panel features apply to the dashboard
+- The **Panel features** set per user in Room & Guest Pass → Room Access now apply to this dashboard too (phone,
+  Companion app, browser), not only to AJ wall panels – both show the same (INTEGRATION.md C2, O14):
+  - **Cameras** `none` hides every camera, a **list** shows exactly those, **all** shows every camera even to a user
+    limited to some rooms; not set = the cameras of the user's rooms (as before).
+  - **Door station off**: no doorbell popup, no doorbell in the bell, the open/answer helpers are hidden.
+  - **Open doors** `[1]`: the popup shows only that door's Open button and the other doors' helpers are hidden.
+  - **Notifications** `none` = no bell; `all` = alarms, leaks and doors of the whole house.
+  - Admins always see everything; users without features see the dashboard as before.
+- New card option `doors` on `custom:ajnetweb-doorbell-card` (which doors get an Open button).
+
 ## 3.19.0 - Music Assistant in each person's colours, Studio music setup
 - **Music library in the dashboard's own design.** The Music page now ends with a *Music library* card built
   like the rest of the dashboard: speaker chips (*Play on*), a search box (Spotify, YouTube Music, radio… whatever
