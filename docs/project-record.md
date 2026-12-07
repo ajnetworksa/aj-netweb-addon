@@ -12,12 +12,25 @@ Versions at the time of writing:
 | Product | Version |
 |---|---|
 | Dashboard Suite + UI kit | 3.20.0 |
-| Prayer & Adhan | 1.4.2 |
+| Prayer & Adhan | 1.4.3 |
 | Intercom & Door Station | 1.10.0 |
 | CCTV & NVR Studio | 1.5.0 |
 | Room & Guest Pass Studio | 1.5.0 |
 | Remote Access | 1.4.2 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Prayer & Adhan 1.4.3 – no second adhan when the dua is the same file
+
+**Asked for:** the adhan still played again after it finished (log: two "Played azan2.mp3" ~3 min apart at every
+prayer, each followed by the 1.4.2 stop).
+
+**Found:** not a loop – the Studio's "Dua after adhan" was set to the adhan file itself, so `play_adhan()` played it
+again as the dua. The 1.4.2 stop worked both times.
+
+**Done:** the dua is skipped (warning in the log) when it is the same file as the adhan. Owner: set the dua to
+"— none —" or a real dua recording.
 
 ---
 

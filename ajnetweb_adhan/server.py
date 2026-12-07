@@ -235,6 +235,9 @@ def run_adhan(key: str, manual: bool = False):
         res = player.play(audio_url(fname), path, targets, float(vol), s.get("pause_players") or [],
                           resume_after=float(s.get("resume_delay", 3)))
         dua = s.get("dua_file")
+        if dua and dua == fname:   # the same recording chosen as dua would play the adhan twice
+            log.warning("Dua file is the adhan itself (%s) - not playing it again; choose a dua or none in the Studio", dua)
+            dua = None
         if dua and os.path.exists(os.path.join(AUDIO_DIR, dua)) and not player._stop.is_set():
             player.play(audio_url(dua), os.path.join(AUDIO_DIR, dua), targets, float(vol), [])
         entry["result"] = res
