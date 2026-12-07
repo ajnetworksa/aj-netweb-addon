@@ -16,8 +16,20 @@ Versions at the time of writing:
 | Intercom & Door Station | 1.10.0 |
 | CCTV & NVR Studio | 1.5.0 |
 | Room & Guest Pass Studio | 1.5.0 |
-| Remote Access | 1.4.2 |
+| Remote Access | 1.4.3 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Remote Access 1.4.3 – Home Assistant's port in the telemetry
+
+**Asked for:** the lab Pi was re-installed; Home Assistant OS installed since 2026.8 listens on port 80, not 8123.
+
+**Checked:** the add-ons read the real port (`bashio::core.port`, Supervisor `/core/info`), so Remote Access, Intercom
+and Adhan work on port 80. Only the platform's site page built the local link as `http://<ip>:8123`.
+
+**Done:** telemetry `core` also carries `port` and `ssl` (additive); the platform uses them (fallback 8123 for older
+agents). AJ Panel 0.13.2 finds the port itself (aj-audio BUG-040).
 
 ---
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3 - reports Home Assistant's port to the platform
+- The status sent to the AJ Netweb platform now includes Home Assistant's port and whether it uses HTTPS, so the
+  site's "local address" link is right on Home Assistant OS installed since 2026.8 (port 80 instead of 8123).
+
 ## 1.4.2 - The server's certificate is always checked
 - **Security:** when the server was set to an IP address, the agent switched certificate checks off (activation,
   commands, backups). Anyone on the same network could then pretend to be the AJ Netweb server, receive the licence
