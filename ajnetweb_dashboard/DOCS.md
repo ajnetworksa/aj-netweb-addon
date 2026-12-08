@@ -39,6 +39,18 @@ used as defaults for the very first project.
 
 Gate relays, door strikes and locks always ask for confirmation before acting.
 
+Cards that appear by themselves when the home has the matching devices or add-ons: prayer times (Prayer & Adhan),
+doorbell popup and last visitors (Intercom), Music Assistant players in each person's colours, water (tanks, pumps,
+leaks), alarm, electricity with bill estimate and AC share, persons, appliances (washer, dishwasher …), and the
+notifications bell in the header. Full list: `ajnetweb-ui/docs/03-cards-reference.md`.
+
+## Per person: rooms and features (Room & Guest Pass)
+
+The dashboard is built for each signed-in person. When **Room & Guest Pass** has limits for that person
+(`sensor.ajnetweb_room_access`), the dashboard shows only their rooms and, since 3.20.0, follows their **Panel
+features**: cameras (none / picked / all / their rooms), doorbell popup, which doors they may open, notifications.
+Admin users always see everything. AJ wall panels apply the same rules, so a panel and a phone show the same home.
+
 ## House modes
 
 Studio → **House modes**: Home, Away, Night and Guests, each with its own actions (lights, AC, shades,

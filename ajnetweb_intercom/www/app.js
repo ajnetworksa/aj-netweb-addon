@@ -553,7 +553,7 @@
       if (!state.configured) {
         el.intercomBrandBadge.textContent = "Not Configured";
         el.intercomBrandBadge.className = "badge warning";
-        el.intercomSubTitle.textContent = "Please configure Door Station in Settings or SADP Scanner";
+        el.intercomSubTitle.textContent = "Please configure a door station in Settings or use the Scanner";
         if (state.isEditorMode) {
           switchTab("settings");
         }
@@ -2284,7 +2284,7 @@
     if (!list.length) {
       el.configuredDoorStationsList.innerHTML = `
         <div class="empty-hint">
-          No door stations configured yet. Use the <b>SADP Scanner</b> above or click <b>"+ Add Door Station Manually"</b>.
+          No door stations configured yet. Use the <b>Scanner</b> above or click <b>"+ Add Door Station Manually"</b>.
         </div>`;
       return;
     }
@@ -2334,7 +2334,7 @@
     if (!list.length) {
       el.configuredIndoorStationsList.innerHTML = `
         <div class="empty-hint">
-          No indoor displays configured yet. Add physical wall panels (Hikvision DS-KH9510, Android smart screens) or adopt via SADP Scanner.
+          No indoor displays configured yet. Add physical wall panels (Hikvision DS-KH9510, Android smart screens) or add them with the Scanner.
         </div>`;
       return;
     }

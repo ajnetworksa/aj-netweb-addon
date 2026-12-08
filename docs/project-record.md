@@ -13,11 +13,32 @@ Versions at the time of writing:
 |---|---|
 | Dashboard Suite + UI kit | 3.20.0 |
 | Prayer & Adhan | 1.4.3 |
-| Intercom & Door Station | 1.10.1 |
-| CCTV & NVR Studio | 1.5.0 |
+| Intercom & Door Station | 1.10.2 |
+| CCTV & NVR Studio | 1.5.1 |
 | Room & Guest Pass Studio | 1.5.0 |
 | Remote Access | 1.5.0 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Docs for every add-on, "Scanner" name (Intercom 1.10.2, CCTV 1.5.1)
+
+**Asked for:** put the two `configuration.yaml` warnings of Remote Access (trusted proxy, `web_rtc` include) in the
+README; a rule that every new feature goes into the add-on's README and documentation; check all add-ons' docs;
+rename "SADP Scanner" to "Scanner".
+
+**Done:**
+- Remote Access README: features, the required `configuration.yaml` block and what each warning means; DOCS
+  troubleshooting: both warnings, "Cannot reach api…" (Home Assistant's DNS must not be an add-on on the same host),
+  local HTTPS DNS-rebind message.
+- Checked every add-on against its CHANGELOG and updated what was missing: Intercom (every brand, wall panels, talk
+  needs https), CCTV (`ha_camera_entities`, Scanner), Room & Guest Pass (Panel features, guest port 8297), Prayer &
+  Adhan (iqamah, Jumu'ah, Quran, pre-cooling, dua must differ, looping speakers), Dashboard (13 themes, cards, per
+  person rules), Alexa Matter Bridge (repository address; new `DOCS.md`).
+- AGENTS.md golden rule 12 + release checklist: README **and** DOCS in the same change; test that every add-on has both.
+- "SADP Scanner" → "Scanner" in Intercom and CCTV (menu, buttons, messages, store text); the discovery code is unchanged.
+
+**Open:** door stations from the Chinese vendor – waiting for models and protocols.
 
 ---
 

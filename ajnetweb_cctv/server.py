@@ -561,7 +561,7 @@ class CCTVRequestHandler(SimpleHTTPRequestHandler):
                     "channels_count": 0,
                     "brand": cfg.get("nvr_brand", "auto"),
                     "host": cfg.get("host", ""),
-                    "message": "No surveillance devices configured. Use the SADP Scanner to discover and adopt devices.",
+                    "message": "No surveillance devices configured. Use the Scanner to discover and add devices.",
                 })
                 return
 

@@ -1,5 +1,10 @@
 # Changelog - AJ Netweb CCTV & NVR Studio
 
+## 1.5.1 - Scanner name, docs
+- The device finder is now simply called **Scanner** (menu, buttons and messages). It still finds Hikvision, Dahua
+  and ONVIF devices the same way.
+- README and Documentation brought up to date with the features of the last releases.
+
 ## 1.5.0 - cameras for wall panels and phones
 - **New option `ha_camera_entities`** (off by default): every channel becomes a Home Assistant camera (`camera.*`,
   HA's MJPEG integration pointing at this add-on on 127.0.0.1). AJ wall panels, the AJ Netweb dashboard and phones
