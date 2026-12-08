@@ -39,6 +39,7 @@ Test it on mobile data (Wi-Fi off): open the address, sign in, open a camera and
 | `music_assistant_token` | AJ Audio only: a long-lived token of a Music Assistant admin user. Lets AJ Netweb check your AJ wall panels (online, sync, updates) and warn your installer. Read-only. |
 | `server` | Advanced – only when AJ Netweb support asks. The server **name** (e.g. `api.example.com`), never an IP address or `http://`: the server's certificate is always checked against that name. |
 | `music_assistant_url` | AJ Audio only: address of Music Assistant if it is not the add-on on this Home Assistant (e.g. `http://192.168.8.5:8095`). Empty = automatic. |
+| `local_https` | On by default: a secure `https://` address for use at home (see below). Off = no local https port. |
 | `log_level` | `info` normally; `debug` if AJ Netweb support asks. |
 
 ## The AJ Netweb sidebar page
@@ -48,6 +49,24 @@ this system's identifiers and versions, whether installer management is enabled,
 installer performed.
 Active **temporary technician logins** are listed there too, with their expiry time; they delete
 themselves automatically.
+
+## Secure address at home (local HTTPS)
+
+Browsers only allow the microphone on `https` pages, so the intercom cannot talk back when Home Assistant is opened as
+`http://192.168.x.x` at home. This app gives every home its own secure address, shown on the sidebar page:
+`https://<code>.lan.<AJ Netweb domain>` (port `:8443` only when 443 was already in use).
+
+- Nothing to set up: after activation the address and its certificate appear by themselves, and the certificate
+  renews by itself. The app restarts **once** the first time, to open the port.
+- It works only on your home network (other devices get no answer), and goes straight to Home Assistant - not through
+  the internet.
+- Use it on phones and computers at home; in the Home Assistant app put it as the **internal URL** (Settings →
+  Companion app → Server → Internal connection URL). The panels and other devices can keep using the `http` address.
+- The code in the address is random: it says nothing about you. The address points at your home's network address
+  in public DNS (that address is only reachable inside your home).
+- If the sidebar page says the network's DNS does not return the home address, the router blocks such answers
+  ("DNS rebind protection"): allow `lan.<AJ Netweb domain>` there.
+- The port is under this app's **Network** settings; if you change it, your choice is kept.
 
 ## Your customer page
 

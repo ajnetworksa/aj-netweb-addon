@@ -13,11 +13,40 @@ Versions at the time of writing:
 |---|---|
 | Dashboard Suite + UI kit | 3.20.0 |
 | Prayer & Adhan | 1.4.3 |
-| Intercom & Door Station | 1.10.0 |
+| Intercom & Door Station | 1.10.1 |
 | CCTV & NVR Studio | 1.5.0 |
 | Room & Guest Pass Studio | 1.5.0 |
-| Remote Access | 1.4.3 |
+| Remote Access | 1.5.0 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Remote Access 1.5.0 + Intercom 1.10.1 – local HTTPS at home, clear "talk needs https" message
+
+**Asked for:** two-way talk with the door station (and Advanced Camera Card before) needs https; does our add-on
+have the same problem, and fix it automatically for every house, with automatic renewal.
+
+**Checked:** yes - browsers give the microphone only to secure pages (`https` or `localhost`). Over
+`http://<ip>` at home the intercom page could listen but not talk (one path showed a vague error, the room-call path
+went listen-only silently). The add-on ↔ door station side (go2rtc, ISAPI) is not affected. AJ Panel is not affected
+either: its call screen keeps the page inside the app (aj-audio).
+
+**Done:**
+- Remote Access 1.5.0: per-house `https://<random>.lan.<domain>` (INTEGRATION C14). Key + CSR made on the Pi (openssl,
+  key stays in `/data/local_https`), the control plane points the name at the LAN IP and gets a Let's Encrypt
+  certificate (DNS-01). The add-on's nginx serves it on container port 8443, mapped once to host 443 (8443 when 443 is
+  in use; the owner's own mapping is kept), LAN sources only, real client IP to HA when HA trusts the proxy. Renews at
+  a third of the lifetime, follows IP changes, `sensor.ajnetweb_local_https`, card on the sidebar page, telemetry
+  `local_https`. Option `local_https` (default on). Tests: `tests/test_tunnel_local_https.py`.
+- Intercom 1.10.1: banner "Talk needs the secure address (https). Listening only for now." (EN/AR) with an
+  **Open the secure address** button to the same page on the local https address; `GET api/local_https`.
+
+**Decisions:** random names (no client names in public DNS / certificate logs); the house keeps its key; port
+mapping changed by the add-on only once, then the owner decides; no automatic change of HA's `internal_url`
+(a router with DNS-rebind protection would break it).
+
+**Open:** test on the lab Pi (first issuance, port mapping + restart, Companion app internal URL, talk-back from a
+phone at home); sites with DNS-rebind-protecting routers need the router setting.
 
 ---
 
