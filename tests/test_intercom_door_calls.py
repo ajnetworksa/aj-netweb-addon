@@ -314,7 +314,11 @@ def test_event_stream_sends_only_what_the_panel_may_see(server):
     ({"state": "on", "attributes": {"url": "https://x.example.net/\"><script>"}}, None),
     (None, None),
 ])
-def test_secure_home_address_for_the_talk_hint(load_addon_module, monkeypatch, sensor, expected):
+def test_secure_home_address_for_the_talk_hint(load_addon_module, monkeypatch, tmp_path, sensor, expected):
+    real_makedirs = os.makedirs                      # CI has no /data
+    monkeypatch.setattr(os, "makedirs", lambda p, *a, **k: real_makedirs(
+        str(tmp_path / str(p).lstrip("/")) if str(p).startswith("/data") else p, *a, **k))
     srv = load_addon_module("ajnetweb_intercom", "server")
+    monkeypatch.setattr(os, "makedirs", real_makedirs)
     monkeypatch.setattr(srv, "_ha_rest", lambda method, path, *a, **k: sensor)
     assert srv.local_https_url() == expected
