@@ -7,7 +7,8 @@
    (*Umm Al-Qura, Makkah* for KSA) → **Set up / update prayer times**. This adds Home Assistant's
    Islamic Prayer Times integration for you.
 3. **Audio** → upload your adhan recording(s) (mp3/m4a/ogg/wav). Choose the main adhan and,
-   optionally, a different Fajr adhan and a dua after the adhan.
+   optionally, a different Fajr adhan and a dua after the adhan. The dua must be a **different** recording
+   (choosing the adhan file as the dua would play the adhan twice; the add-on skips it and logs a warning).
    Only use recordings you have the right to use.
 4. **Speakers** → tick the speakers that should play the adhan; tick **Pause** for TVs.
 5. **Today** → **Test adhan**.
@@ -20,6 +21,10 @@
 | Sonos, Google Cast and others with *announce* | `media_player.play_media` with `announce: true` | Ducked/resumed by the integration |
 | Other media players | volume set → `play_media` → volume restored | Music is replaced (not resumed) |
 | TVs in "Pause" | `media_pause` before, `media_play` after | Resumed |
+
+Plain players (wall panels, DLNA speakers) are stopped when the adhan's length has passed, and watched for 3 minutes
+so a speaker that loops or restarts the last file does not play it again. A player that started other music in the
+meantime is left alone.
 
 Audio files live in `/config/www/ajnetweb_adhan/` and are served by Home Assistant at
 `/local/ajnetweb_adhan/…` so the speakers can fetch them. Home Assistant's *internal URL*

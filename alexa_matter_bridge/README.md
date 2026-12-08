@@ -5,7 +5,8 @@ Local Alexa control for Home Assistant through Matter, powered by
 [matterbridge-hass](https://github.com/Luligu/matterbridge-hass). No cloud skill, no Nabu Casa.
 
 ## Install
-Settings → Add-ons → Add-on store → ⋮ → Repositories → add `https://github.com/ajnetworksa/alexa_bridge`,
+Settings → Add-ons → Add-on store → ⋮ → Repositories → add `https://github.com/ajnetworksa/aj-netweb-addon`
+(since 1.2.1 the bridge lives in the AJ Netweb repository; the old `alexa_bridge` repository is retired),
 then install **Alexa Matter Bridge** and start it.
 
 ## Use

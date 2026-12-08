@@ -28,6 +28,13 @@ Home Assistant lacks a granular native Role-Based Access Control (RBAC) system f
 - **⚡ 1-Click Sync to HA Dashboards**: also applies the rules to hand-made dashboards (view visibility).
 - Note: Home Assistant has no per-device permissions for logged-in users, so this controls what each person *sees and can tap*. Where it must be enforced by the server (rented rooms, staff quarters), use a permanent **room pass** on that tablet.
 
+- **Panel features** (column in the matrix, 1.5.0): what each user may see and use beyond rooms –
+  **Cameras** (all / their rooms / none / picked cameras), **Doorbell** (ring popup and door station page), **Open doors**
+  (which door relays), **Intercom** (room-to-room calls) and **Notifications** (all / their rooms / none).
+  *Default* = unchanged. A user can have feature limits without room limits. Published as
+  `sensor.ajnetweb_room_access` → `users.<id>.features`; AJ wall panels and the AJ Netweb dashboard (3.20.0+) follow
+  it; the Intercom add-on checks it for wall panels. Admin users always get everything.
+
 ### 3. Scoped Security Engine & Audit Log
 - Cryptographically signed bearer tokens strictly isolate commands.
 - If a guest attempts to control a lock or light outside their assigned room, the request is immediately blocked with `HTTP 403 Forbidden`.
@@ -47,6 +54,12 @@ Home Assistant lacks a granular native Role-Based Access Control (RBAC) system f
    - Go to the **User Room Matrix** tab.
    - Check or uncheck rooms for each user.
    - Click **Save Permissions** and **⚡ 1-Click Sync to HA Dashboards**.
+
+## Guest portal port
+
+Guests open the portal on host port **8297** (*Configuration → Network*; was 8097 before 1.4.1, which clashed with
+Music Assistant's stream). QR codes and WhatsApp links use the port set there, so you can move it to any free port.
+The option `guest_base_url` (full address) wins when set, e.g. when guests come in through your own domain.
 
 ## Licence
 

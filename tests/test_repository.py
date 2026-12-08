@@ -94,3 +94,12 @@ def test_blueprint_inputs_are_declared(path):
     walk({k: v for k, v in doc.items() if k != "blueprint"})
     assert used, "no !input found - is the loader working?"
     assert used <= declared, f"undeclared inputs: {used - declared}"
+
+
+@pytest.mark.parametrize("addon", ADDONS + [ROOT / "alexa_matter_bridge"],
+                         ids=addon_ids(ADDONS + [ROOT / "alexa_matter_bridge"]))
+def test_every_addon_has_readme_and_docs(addon):
+    """AGENTS.md golden rule 12: store page (README) and Documentation tab (DOCS) for every add-on."""
+    for name in ("README.md", "DOCS.md"):
+        text = (addon / name).read_text(encoding="utf-8") if (addon / name).exists() else ""
+        assert len(text.strip()) > 200, f"{addon.name}/{name} missing or empty"

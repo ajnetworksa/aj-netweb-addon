@@ -82,8 +82,10 @@ do it remotely.
 | `License key was rejected` | Check the key for typos; contact support if it is correct. |
 | `already bound to another Home Assistant` | You moved to new hardware — ask support to reset the binding, then restart. |
 | `Subscription inactive` / `Remote access paused` | Contact AJ Netweb about your subscription. Your home keeps working locally. |
-| `not configured to trust this add-on as a reverse proxy` | Add the `http:` lines above and restart Home Assistant. |
-| Cameras load on Wi-Fi but not on 4G | Add the `web_rtc:` line above and restart Home Assistant. |
+| `not configured to trust this add-on as a reverse proxy` | Add the `http:` lines above and restart Home Assistant. Without them Home Assistant cannot see real visitor IPs, so its login protection cannot ban attackers. |
+| `Add this line to configuration.yaml … web_rtc: !include ajnetweb/web_rtc.yaml` / cameras load on Wi-Fi but not on 4G | Add the `web_rtc:` line above and restart Home Assistant. |
+| `Cannot reach api.<domain>; retrying in 60 s` | This Home Assistant has no working internet or DNS. Its own DNS must not be an add-on on the same machine (e.g. AdGuard): set the router as DNS (`ha network update …`), and point Home Assistant's DNS at AdGuard with `ha dns options --servers dns://<ip>` instead. |
+| Sidebar: *DNS does not return the home address* (local HTTPS) | The router blocks DNS answers with home addresses; allow `lan.<AJ Netweb domain>` in its DNS-rebind setting. |
 
 ## Privacy & security
 

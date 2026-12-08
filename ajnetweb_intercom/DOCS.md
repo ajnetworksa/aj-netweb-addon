@@ -34,7 +34,7 @@ To ensure household members, guests, or wall-mount touch panels cannot accidenta
   - Inter-room display communication.
   - Multi-station switcher pills (view feeds across multiple door stations).
 - **Hidden / Restricted Elements**:
-  - SADP & ONVIF Network Scanner tab.
+  - Scanner tab (finds Hikvision, Dahua and ONVIF devices).
   - Access Passes & QR Code / PIN provisioning tab.
   - Hardware Settings, Device Adoption, Manual Station Add/Edit/Delete buttons.
   - RFID reader enrollment triggers.
@@ -72,7 +72,7 @@ Their speaker and microphone interfaces operate via:
 | **Door Relays (1 & 2)**| Native 1-click momentary pulse | Requires HA service call scripts | Relies on MQTT switch topics |
 | **RFID / Card Learning** | **Built-in outdoor reader hardware punch learning** | Not available | Not available |
 | **QR / PIN Pass Issuer** | **Direct MinMoe ISAPI memory push** | Not available | Not available |
-| **Device Discovery** | **Embedded SADP & ONVIF scanner** | Manual RTSP URL configuration | Manual IP entry |
+| **Device Discovery** | **Built-in Scanner** | Manual RTSP URL configuration | Manual IP entry |
 | **Cloud-Free Push** | **Dynamic iOS & Android Companion App Push** | Standard HA automation needed | Standard HA automation needed |
 
 ### Recommended Future-Proof Architecture: The Perfect Pair
@@ -216,6 +216,19 @@ Panels never receive station addresses, passwords, RTSP links or card numbers.
 
 The token travels like the panel's normal Home Assistant traffic (plain HTTP on the LAN unless HA uses HTTPS), so
 treat the villa Wi-Fi as trusted or put panels on their own VLAN.
+
+## Talking from a phone or computer needs https
+
+Browsers only give a page the microphone when it is opened over **https** (or on the same machine). Opened as
+`http://192.168.x.x`, the intercom page can show the video and play the visitor's voice, but you cannot talk back;
+the page then says *"Talk needs the secure address (https). Listening only for now."*
+
+- **At home:** use the secure home address from **AJ Netweb Remote Access 1.5.0+** (sidebar page *Secure address at
+  home*, `https://<code>.lan.<AJ Netweb domain>`). The message on the intercom page has an **Open the secure address**
+  button. In the Home Assistant app set it as the *Internal connection URL*.
+- **Away:** the remote address (`https://<your-home>.<AJ Netweb domain>`) is already https.
+- **AJ wall panels** are not affected: their call screen runs inside the app as a secure page.
+- The door station side (go2rtc, ISAPI, RTSP back-channel) does not need https.
 
 ## Licence
 

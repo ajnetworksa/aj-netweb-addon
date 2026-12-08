@@ -69,6 +69,12 @@ Never write AJ Panel's names: HA frontend user data `aj_panel_*`, labels `aj_*`,
 10. **No model or AI names** in commits, code comments or docs.
 11. **Cross-project contracts** (`../INTEGRATION.md`): additive changes only, one owner per name, update the file in
     the same change. Wall panels running AJ Panel must keep working with every add-on version.
+12. **Every feature is documented in the same change.** A new feature, option, port, required setup step or log
+    warning the user must act on goes into that add-on's **`README.md`** (store page: what it does, required setup)
+    **and** **`DOCS.md`** (Documentation tab: how to use it, options, troubleshooting by log message), next to the
+    CHANGELOG entry. When a feature touches another add-on (e.g. Remote Access → Intercom), update that add-on's
+    README/DOCS too. Before a release, re-read the README and DOCS of every changed add-on and fix anything that is
+    no longer true. Every add-on folder (incl. `alexa_matter_bridge`) has both files (`tests/test_repository.py`).
 
 ## Workflow
 
@@ -114,7 +120,8 @@ npm run build          # writes dist/ajnetweb-ui.js and copies it to ajnetweb_da
 3. If a shared contract changed: `../INTEGRATION.md` (contract text, change log row, open items).
 4. `CHANGELOG.md` of each changed add-on, and a section at the top of `docs/project-record.md`
    (Asked for / Done / Decisions / Open; update the version table).
-5. Docs: the playbook (`01`), options (`02`), cards (`03`) when they change.
+5. Docs: the add-on's `README.md` **and** `DOCS.md` for every new feature, option, port, setup step or log warning
+   (golden rule 12); the playbook (`01`), options (`02`), cards (`03`) when they change.
 6. Remove `__pycache__`; never commit `node_modules`, `/data`, keys or client files.
 
 ## Don'ts

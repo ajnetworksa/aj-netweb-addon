@@ -345,7 +345,7 @@
       if (!data.configured) {
         el.nvrBrandBadge.textContent = "Not Connected";
         el.nvrBrandBadge.className = "badge warning";
-        el.nvrSubTitle.textContent = "Use SADP Scanner or enter IP & credentials in Settings";
+        el.nvrSubTitle.textContent = "Use the Scanner or enter IP & credentials in Settings";
         renderEmptyGridState();
         return;
       }
@@ -369,11 +369,11 @@
         <div style="font-size:3rem; margin-bottom:12px;">📹</div>
         <h3 style="font-size:1.2rem; color:var(--text-primary); margin-bottom:8px;">No Surveillance NVR or Camera Connected</h3>
         <p style="max-width:540px; margin:0 auto 18px; color:var(--text-secondary);">
-          Run the automated SADP &amp; ONVIF network scanner to detect all Hikvision NVRs, AcuSense cameras, and Dahua streams on your local network.
+          Run the Scanner to detect all Hikvision NVRs, AcuSense cameras, and Dahua streams on your local network.
         </p>
         <button id="btnEmptyStateScan" class="primary-btn pulse-glow" style="display:inline-flex; align-items:center; gap:8px; padding:10px 22px;">
           <span class="pulse-radar-dot"></span>
-          <span>Scan Local Network (SADP &amp; ONVIF)</span>
+          <span>Scan local network</span>
         </button>
       </div>`;
 
@@ -1152,7 +1152,7 @@
           <div class="radar-circle circle-3"></div>
           <div class="radar-sweep"></div>
         </div>
-        <p style="color:var(--accent); font-weight:600;">Broadcasting Hikvision SADP &amp; ONVIF Probes...</p>
+        <p style="color:var(--accent); font-weight:600;">Scanning the local network…</p>
         <p style="font-size:0.82rem; color:var(--text-secondary); margin-top:4px;">Scanning local subnet (239.255.255.250:37020 &amp; 3702)...</p>
       </div>`;
 
@@ -1466,7 +1466,7 @@
     if (!devs.length) {
       el.configuredDevicesList.innerHTML = `
         <div class="empty-hint">
-          No hardware units configured yet. Use the <b>SADP Scanner</b> above or click <b>"+ Add Device Manually"</b>.
+          No hardware units configured yet. Use the <b>Scanner</b> above or click <b>"+ Add Device Manually"</b>.
         </div>`;
       return;
     }

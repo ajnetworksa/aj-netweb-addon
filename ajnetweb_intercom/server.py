@@ -1679,7 +1679,7 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                     "indoor_stations_count": 0,
                     "brand": cfg.get("brand", "auto"),
                     "host": cfg.get("host", ""),
-                    "message": "No intercom stations configured. Open SADP Scanner to discover and adopt devices.",
+                    "message": "No intercom stations configured. Open Scanner to discover and adopt devices.",
                 })
                 return
 

@@ -1,5 +1,10 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.10.2 - Scanner name, docs
+- The device finder is now simply called **Scanner** (menu, buttons and messages). It still finds Hikvision, Dahua
+  and ONVIF devices the same way.
+- README and Documentation brought up to date with the features of the last releases.
+
 ## 1.10.1 - Clear message when talk needs https
 - Browsers only allow the microphone on https pages. When the intercom page is opened over plain http (e.g.
   `http://<ip>` at home), it now says so at the top - "Talk needs the secure address (https). Listening only for
