@@ -38,8 +38,11 @@ DROP_WINDOW_S = 900          # sync drops are reported as the max over the last 
 PANEL_FIELDS = ("version", "model", "android", "sync_connected", "sync_restarts", "sync_drops_5min",
                 "server_ok", "registered", "status", "crashed", "update_available", "silent_update",
                 "silent_via", "auto_update", "auto_update_state", "repair_ready", "resample",
-                "zigbee_bridge", "zigbee_rx", "zigbee_tx", "uptime_s")
-PRIVATE_FIELDS = ("model", "android")   # with the name/ip: only with the owner's consent
+                "zigbee_bridge", "zigbee_rx", "zigbee_tx", "uptime_s",
+                # panel 0.9+ (C1, O5): HA connection ("connected" / "token rejected" …), its room limits, radio
+                # bridge serial setup; panel 0.13.4+: short reason of the last crash
+                "ha", "room_access", "zigbee_serial", "crash_info")
+PRIVATE_FIELDS = ("model", "android", "room_access")   # with the name/ip: only with the owner's consent
 
 
 class MAError(Exception):
@@ -214,7 +217,7 @@ def collect(opts: dict, addons: list, host_ips: list, allowed: bool, log=print, 
         return out
     ma_out["token"] = "ok"
     provs = _providers(ma)
-    ma_out["aria"] = _provider_state(provs, "ariacast_receiver")
+    ma_out["aria"] = _provider_state(provs, "ajcast", "ariacast_receiver")   # AJ Cast replaces AriaCast (C10)
     ma_out["snapcast"] = _provider_state(provs, "snapcast", "ajsnap")
     ma_out["providers_known"] = bool(provs)
 
@@ -244,7 +247,7 @@ def collect(opts: dict, addons: list, host_ips: list, allowed: bool, log=print, 
             if info and k in info and (allowed or k not in PRIVATE_FIELDS):
                 v = info[k]
                 rec[k] = _short(v) if not isinstance(v, (dict, list)) else None
-        if info and isinstance(info.get("crashed"), str):        # last crash text -> flag + short reason
+        if info and isinstance(info.get("crashed"), str):        # panels < 0.13.4 sent the crash text here
             rec["crashed"], rec["crash_info"] = bool(info["crashed"].strip()), info["crashed"][:200]
         hist = [h for h in drops_hist.get(pid, []) if now - h[0] < DROP_WINDOW_S]
         d5 = _num((info or {}).get("sync_drops_5min"))

@@ -698,7 +698,6 @@ def write_status() -> None:
     except Exception:
         pass
 
-    global _last_latency_check, _current_latency_ms
     if time.time() - _last_latency_try > 30:      # also when it fails: a failed try blocks up to 10 s
         measure_latency()
 

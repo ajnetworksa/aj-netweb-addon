@@ -260,7 +260,6 @@ def hub_latency(state: dict, api: tuple[str, int] | None = None, log=None) -> fl
 
 def diagnostics(supervisor, server_conn, state: dict, token: str, allowed: bool) -> dict:
     out: dict = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    tun = state.get("tunnel") or {}
     api_host = server_conn.host
     t0 = time.perf_counter()
     try:

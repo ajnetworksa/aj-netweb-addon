@@ -35,7 +35,7 @@ def get_arp_table() -> Dict[str, str]:
                 for line in f:
                     parts = line.split()
                     if len(parts) >= 4 and parts[0] != "IP":
-                        ip, flags, hw_type, mac = parts[0], parts[1], parts[2], parts[3]
+                        ip, mac = parts[0], parts[3]
                         if mac and mac != "00:00:00:00:00:00":
                             arp_map[ip] = mac.lower()
     except Exception as e:

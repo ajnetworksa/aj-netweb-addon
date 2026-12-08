@@ -108,11 +108,11 @@ export async function generateDashboard(config, rawHass) {
   const exclude = [...(cfg.exclude_entities || []), ...doorHelpersBlocked(hass, feats)];
   const hiddenAreas = [...(cfg.hidden_areas || []),
     ...(scope ? Object.keys(hass.areas || {}).filter((a) => !scope.areas.includes(a)) : [])];
-  const model = buildModel(hass, { exclude_entities: exclude, hidden_areas: hiddenAreas,
+  const model = buildModel(hass, { exclude_entities: exclude, hidden_areas: hiddenAreas, language: cfg.language,
                                    ...(scope ? { include_unassigned: false } : {}) });
   // the whole house (for cameras: "all" / notifications: "all" of a room-scoped user), built only when needed
   let wholeModel = scope ? null : model;
-  const whole = () => wholeModel || (wholeModel = buildModel(hass, { exclude_entities: exclude, hidden_areas: cfg.hidden_areas }));
+  const whole = () => wholeModel || (wholeModel = buildModel(hass, { exclude_entities: exclude, hidden_areas: cfg.hidden_areas, language: cfg.language }));
   // room order from the Studio (drag and drop); rooms not in the list keep their place after it
   const roomOrder = [...(scope && scope.home ? [scope.home] : []), ...(Array.isArray(cfg.room_order) ? cfg.room_order : [])];
   const rank = (r, i) => { const k = roomOrder.indexOf(r.id); return k >= 0 ? k : 1000 + i; };

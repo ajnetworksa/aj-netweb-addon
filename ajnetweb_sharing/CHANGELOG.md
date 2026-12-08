@@ -1,5 +1,11 @@
 # Changelog - AJ Netweb Room & Guest Pass Studio
 
+## 1.5.1 - Room limits stay while Home Assistant restarts
+- **Fixed (security):** when Home Assistant did not answer for a moment (restart, add-on start-up), Room Access could
+  publish an empty user list - every wall panel and every limited user's dashboard then showed the whole home for up
+  to 5 minutes. A failed read now keeps the last known users and areas, and nothing is published until they have been
+  read once; the next try comes after 30 s instead of 5 min.
+
 ## 1.5.0 - panel features per user
 - **Panel features** in the User Room Matrix: per user (a wall panel's user, or a person) choose cameras (all,
   their rooms, none, or picked cameras), doorbell popup + door station, which doors they may open, intercom and
