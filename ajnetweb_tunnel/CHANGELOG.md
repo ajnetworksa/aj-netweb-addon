@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0 - Local HTTPS at home
+- **New: a secure https address at home, set up by itself.** Browsers only allow the microphone on https pages,
+  so the intercom could not talk back when Home Assistant was opened as `http://<ip>` at home. Each activated home
+  now gets `https://<code>.lan.<AJ Netweb domain>` with a real certificate:
+  - the key is made on this Home Assistant and never leaves it; AJ Netweb only signs a request for it;
+  - the name points at this home's LAN address and follows it when it changes;
+  - the certificate renews by itself (when a third of its life is left);
+  - port 443 on the home network is opened once (8443 if 443 is already used by something else); the app
+    restarts once for that. A port you set yourself under *Network* is kept;
+  - only devices on the home network are answered on that port;
+  - Home Assistant sees the real address of each phone or computer when it trusts this app as a proxy.
+- The address is shown on the AJ Netweb sidebar page and published as `sensor.ajnetweb_local_https`
+  (attribute `url`) for the other AJ Netweb apps, e.g. the intercom's "use the secure address" link.
+- If the router blocks DNS answers with home addresses (DNS-rebind protection), the page says so.
+- Switch off with the new option *Local HTTPS at home*.
+
 ## 1.4.3 - reports Home Assistant's port to the platform
 - The status sent to the AJ Netweb platform now includes Home Assistant's port and whether it uses HTTPS, so the
   site's "local address" link is right on Home Assistant OS installed since 2026.8 (port 80 instead of 8123).

@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 import attest
 import audio
 import features as F
+import local_https
 
 DATA = "/data/ajn"
 WWW = "/tmp/ajn-www"
@@ -368,6 +369,8 @@ def collect() -> dict:
     aud = safe(lambda: audio.collect(options(), (addons or {}).get("addons") or [], host_ips, allowed, log), {})
     if aud:
         res["audio"] = aud
+    lh = local_https.status()
+    res["local_https"] = {k: lh.get(k) for k in ("enabled", "status", "name", "url", "port", "not_after", "dns_ok")}
     try:
         sys_snap = {
             "ha_uuid": os.environ.get("AJN_INSTALL_ID"),
@@ -720,6 +723,7 @@ def write_status() -> None:
             "os": (t.get("os") or {}).get("version") or sys_cached.get("os"),
         },
         "licence_signal": licence_signal(),
+        "local_https": local_https.status(),
         "oplog": read_oplog(),
         "temp_logins": [{"username": u["username"], "expires": u["expires"]} for u in F._load_temp()],
     }
@@ -754,6 +758,10 @@ def main() -> None:
     # licence "green signal" for the other AJ Netweb add-ons (see attest.py)
     threading.Thread(target=attest.loop, args=(os.environ.get("AJN_INSTALL_ID", ""), get_addon_version(), log),
                      daemon=True, name="licence-signal").start()
+    # Local HTTPS on the house network (browsers need https for the intercom microphone)
+    threading.Thread(target=local_https.loop,
+                     args=(server, supervisor, lambda: options().get("local_https", True) is not False, log),
+                     daemon=True, name="local-https").start()
     finish_pending_self_update()
     next_tel = next_cleanup = 0.0
     while True:

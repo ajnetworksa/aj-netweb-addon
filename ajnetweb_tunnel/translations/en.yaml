@@ -27,8 +27,16 @@ configuration:
       A long-lived token of a Music Assistant admin user (Music Assistant → Settings → Users / your profile →
       long-lived token). Lets AJ Netweb check the AJ wall panels and warn your installer before music stops
       working. Read-only; empty = only the Music Assistant add-on itself is checked.
+  local_https:
+    name: Local HTTPS at home
+    description: >-
+      Gives this home a secure https address on the home network (https://<code>.lan.<AJ Netweb domain>)
+      with a certificate that renews by itself. Browsers only allow the microphone for the intercom on https.
+      The address is shown on the AJ Netweb page in the sidebar.
   log_level:
     name: Log level
+network:
+  8443/tcp: Local HTTPS on your home network (opened automatically, 443 when free)
   server:
     name: Server (advanced)
     description: >-

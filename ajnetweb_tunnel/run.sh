@@ -272,6 +272,8 @@ http {
     client_max_body_size 0;
     proxy_request_buffering off;
     map \$http_upgrade \$connection_upgrade { default upgrade; '' close; }
+    # Local HTTPS on the house network (written by the agent once its certificate is there, see local_https.py)
+    include /tmp/ajn-lh/*.conf;
     # Sidebar page (Home Assistant ingress). Only the Supervisor's ingress proxy may connect.
     server {
         listen 8099;
@@ -458,7 +460,7 @@ check_reverse_proxy_config
 write_webrtc_config
 render_nginx
 
-mkdir -p /tmp/ajn-www /usr/share/ajn/www
+mkdir -p /tmp/ajn-www /usr/share/ajn/www /tmp/ajn-lh
 chmod 0755 /tmp/ajn-www /usr/share/ajn/www
 
 # Pre-seed rich initial status.json so ingress UI never shows blank dashes

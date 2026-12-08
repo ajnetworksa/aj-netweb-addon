@@ -1,6 +1,6 @@
 {
   "name": "AJ Netweb Remote Access",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "slug": "ajnetweb_tunnel",
   "description": "Secure remote access, live cameras and two-way intercom for your home through AJ Netweb.",
   "url": "https://github.com/ajnetworksa/aj-netweb-addon",
@@ -26,7 +26,8 @@
     "auto_update": false,
     "music_assistant_url": "",
     "music_assistant_token": "",
-    "log_level": "info"
+    "log_level": "info",
+    "local_https": true
   },
   "schema": {
     "license_key": "password",
@@ -36,10 +37,17 @@
     "auto_update": "bool?",
     "music_assistant_url": "str?",
     "music_assistant_token": "password?",
-    "log_level": "list(debug|info|warning|error)"
+    "log_level": "list(debug|info|warning|error)",
+    "local_https": "bool?"
   },
   "ingress": true,
   "ingress_port": 8099,
   "panel_icon": "mdi:shield-home",
-  "panel_title": "AJ Netweb"
+  "panel_title": "AJ Netweb",
+  "ports": {
+    "8443/tcp": null
+  },
+  "ports_description": {
+    "8443/tcp": "Local HTTPS on your home network (opened automatically, 443 when free)"
+  }
 }

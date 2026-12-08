@@ -1,5 +1,13 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.10.1 - Clear message when talk needs https
+- Browsers only allow the microphone on https pages. When the intercom page is opened over plain http (e.g.
+  `http://<ip>` at home), it now says so at the top - "Talk needs the secure address (https). Listening only for
+  now." (English/Arabic) - instead of a vague error or silently going listen-only.
+- With AJ Netweb Remote Access 1.5.0 the message has an **Open the secure address** button that opens the same
+  page on the home's own https address (`sensor.ajnetweb_local_https`). New endpoint `GET api/local_https`.
+- Calls between rooms still connect without https (listening only) and show the same message.
+
 ## 1.10.0 - Door calls for wall panels, door stations of every brand
 - **Door stations of any brand**: new type *Other brand (RTSP + Home Assistant)* – live view and talk over RTSP,
   ring from the doorbell entity its HA integration makes (`event.*` / `binary_sensor.*`), doors opened through a

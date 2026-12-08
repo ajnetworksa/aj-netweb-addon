@@ -66,6 +66,11 @@ a{color:var(--accent)}button{font:inherit;font-size:12px;padding:3px 8px;border-
     </div>
   </div>
 
+  <div class="card" id="lhCard" hidden>
+    <h2>Secure address at home</h2>
+    <div class="note" id="lh">…</div>
+  </div>
+
   <div class="card">
     <h2>Installer management</h2>
     <div class="note" id="mgmt">…</div>
@@ -138,6 +143,16 @@ async function load(){
     ? `<b class="ok">Enabled.</b> Your installer can check this system's health and, when needed, restart or update Home Assistant, update add-ons, create backups or read the log. Every action is listed below. You can switch this off at any time: <b>Configuration → Allow installer management</b>, then restart this app.`
     : `<b>Disabled.</b> Your installer can see that the system is online and its versions, but cannot make any changes. To allow remote maintenance, turn on <b>Configuration → Allow installer management</b> and restart this app.`;
   $("#ops").innerHTML = (s.oplog || []).map(o => `<tr><td class="muted">${esc(dt(o.ts))}</td><td>${esc(o.label || o.kind)}</td><td class="${esc(o.status)}">${esc(o.status)}</td><td>${esc(o.message || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No installer actions yet.</td></tr>`;
+  const lh = s.local_https || {};
+  $("#lhCard").hidden = !lh.enabled;
+  if (lh.enabled) {
+    const link = lh.url ? `<a href="${esc(lh.url)}" target="_blank" rel="noopener">${esc(lh.url)}</a>` : "";
+    $("#lh").innerHTML = lh.status === "active"
+      ? `<span class="dot ${lh.dns_ok === false ? "warn" : "ok"}" style="display:inline-block"></span> ${link} · valid until ${esc(dt(lh.not_after))} (renews automatically)` +
+        `<br>Use this address on phones and computers at home (also as the <b>internal URL</b> in the Home Assistant app): the intercom microphone needs it.` +
+        (lh.message ? `<br><span style="color:var(--warn)">${esc(lh.message)}</span>` : "")
+      : `<span class="dot warn" style="display:inline-block"></span> ${esc(lh.message || "Setting up…")}`;
+  }
   const tl = s.temp_logins || [];
   $("#tempCard").hidden = !tl.length;
   $("#temps").innerHTML = tl.map(t => `<tr><td class="mono">${esc(t.username)}</td><td>${esc(dt(t.expires))}</td></tr>`).join("");
