@@ -330,7 +330,7 @@ def collect() -> dict:
         "info": pick(info, "supervisor", "homeassistant", "hassos", "docker", "hostname", "operating_system",
                      "machine", "machine_id", "arch", "state", "supported", "channel", "timezone"),
         "core": pick(core, "version", "version_latest", "update_available", "machine", "ip_address", "arch",
-                     "boot", "watchdog", "backups_exclude_database"),
+                     "boot", "watchdog", "backups_exclude_database", "port", "ssl"),  # port: 80 on HA OS since 2026.8
         "supervisor": pick(sup, "version", "version_latest", "update_available", "channel", "healthy",
                            "supported", "diagnostics"),
         "os": pick(os_info, "version", "version_latest", "update_available", "board", "boot"),
