@@ -32,7 +32,7 @@ went listen-only silently). The add-on ↔ door station side (go2rtc, ISAPI) is 
 either: its call screen keeps the page inside the app (aj-audio).
 
 **Done:**
-- Remote Access 1.5.0: per-house `https://<random>.lan.<domain>` (INTEGRATION C14). Key + CSR made on the Pi (openssl,
+- Remote Access 1.5.0: per-house `https://<random>.lan.<domain>` (INTEGRATION C17). Key + CSR made on the Pi (openssl,
   key stays in `/data/local_https`), the control plane points the name at the LAN IP and gets a Let's Encrypt
   certificate (DNS-01). The add-on's nginx serves it on container port 8443, mapped once to host 443 (8443 when 443 is
   in use; the owner's own mapping is kept), LAN sources only, real client IP to HA when HA trusts the proxy. Renews at

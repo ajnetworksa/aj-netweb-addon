@@ -7,6 +7,7 @@ Manages Hikvision/Dahua Door Stations, Real-Time Doorbell Chimes, Remote Unlocks
 import json
 import logging
 import os
+import re
 import secrets
 import sys
 import threading
@@ -277,6 +278,15 @@ def ha_ws_command(command: str, **params):
     except Exception as e:
         log.debug("HA WS %s failed: %s", command, e)
         return None
+
+
+def local_https_url() -> str | None:
+    """https://<code>.lan.<domain>[:port] from sensor.ajnetweb_local_https, or None."""
+    st = _ha_rest("GET", "/states/sensor.ajnetweb_local_https")
+    if not isinstance(st, dict) or st.get("state") != "on":
+        return None
+    url = str((st.get("attributes") or {}).get("url") or "")
+    return url if re.fullmatch(r"https://[a-z0-9.-]+(:\d{1,5})?", url) else None
 
 
 def _ha_rest(method: str, path: str, body=None, timeout: int = 6, raw: bool = False):
@@ -1910,6 +1920,11 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                 except Exception:
                     pass
             self._send_json({"ok": True, "active": active or isapi_active})
+            return
+
+        if path == "/api/local_https":
+            # the secure home address published by AJ Netweb Remote Access (needed for the microphone)
+            self._send_json({"ok": True, "url": local_https_url()})
             return
 
         if path == "/api/intercom/displays":

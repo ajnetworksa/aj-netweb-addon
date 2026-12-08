@@ -303,3 +303,18 @@ def test_event_stream_sends_only_what_the_panel_may_see(server):
         ev = next_event()
     assert ev == {"event": "ring", "station": "Main gate", "station_id": None, "snapshot": None}
     conn.close()
+
+
+@pytest.mark.parametrize("sensor,expected", [
+    ({"state": "on", "attributes": {"url": "https://k3x9.lan.example.net"}}, "https://k3x9.lan.example.net"),
+    ({"state": "on", "attributes": {"url": "https://k3x9.lan.example.net:8443"}}, "https://k3x9.lan.example.net:8443"),
+    ({"state": "off", "attributes": {"url": "https://k3x9.lan.example.net"}}, None),
+    ({"state": "on", "attributes": {"url": "javascript:alert(1)"}}, None),
+    ({"state": "on", "attributes": {"url": "http://k3x9.lan.example.net"}}, None),
+    ({"state": "on", "attributes": {"url": "https://x.example.net/\"><script>"}}, None),
+    (None, None),
+])
+def test_secure_home_address_for_the_talk_hint(load_addon_module, monkeypatch, sensor, expected):
+    srv = load_addon_module("ajnetweb_intercom", "server")
+    monkeypatch.setattr(srv, "_ha_rest", lambda method, path, *a, **k: sensor)
+    assert srv.local_https_url() == expected

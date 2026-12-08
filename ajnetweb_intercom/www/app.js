@@ -376,6 +376,7 @@
   // ------------------------------------------------------------------ Initialization
   async function init() {
     applyTheme(state.theme, state.customColor, state.oledMode);
+    if (!micAllowed()) showSecureHint();
     setupNavigation();
     applyUiMode(state.isEditorMode);
     setupDoorControls();
@@ -747,6 +748,69 @@
   let webrtcAudioPeer = null;
   let audioOutputEl = null;
 
+  // --- Secure address (browsers only give the microphone to https pages) ---
+  const AR = (() => {
+    try { return ((window.top.document.documentElement.lang || navigator.language || "") + "").startsWith("ar"); }
+    catch (e) { return (navigator.language || "").startsWith("ar"); }
+  })();
+  const SECURE_TXT = AR ? {
+    title: "التحدث يحتاج العنوان الآمن (https). الاستماع فقط الآن.",
+    open: "افتح العنوان الآمن",
+    none: "افتح Home Assistant من عنوانه الآمن (https)، مثل رابط الوصول عن بُعد من AJ Netweb.",
+  } : {
+    title: "Talk needs the secure address (https). Listening only for now.",
+    open: "Open the secure address",
+    none: "Open Home Assistant through its https address, e.g. your AJ Netweb remote access link.",
+  };
+  const micAllowed = () => !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  let secureUrlPromise = null;
+
+  function secureUrl() {
+    if (!secureUrlPromise) {
+      secureUrlPromise = fetch("api/local_https", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((j) => (typeof j.url === "string" && /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/.test(j.url) ? j.url : null))
+        .catch(() => null);
+    }
+    return secureUrlPromise;
+  }
+
+  async function showSecureHint() {
+    if (micAllowed()) return;
+    let box = document.getElementById("ajnSecureHint");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "ajnSecureHint";
+      box.setAttribute("role", "status");
+      box.style.cssText = "position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;" +
+        "padding:10px 14px;margin:0 0 10px;border-radius:10px;background:rgba(245,158,11,.14);" +
+        "border:1px solid rgba(245,158,11,.5);font-size:14px;line-height:1.4";
+      document.body.insertBefore(box, document.body.firstChild);
+    }
+    box.textContent = "";
+    const msg = document.createElement("span");
+    msg.textContent = "\u{1F512} " + SECURE_TXT.title;
+    box.appendChild(msg);
+    const base = await secureUrl();
+    if (base) {
+      let target = base;
+      try { target = base + window.top.location.pathname + window.top.location.search; } catch (e) { /* cross-origin */ }
+      const a = document.createElement("a");
+      a.href = target;
+      a.target = "_top";
+      a.rel = "noopener";
+      a.textContent = SECURE_TXT.open;
+      a.style.cssText = "font-weight:600;padding:6px 12px;border-radius:8px;background:var(--primary-color,#2563eb);" +
+        "color:#fff;text-decoration:none";
+      box.appendChild(a);
+    } else {
+      const s2 = document.createElement("span");
+      s2.style.opacity = ".8";
+      s2.textContent = SECURE_TXT.none;
+      box.appendChild(s2);
+    }
+  }
+
   async function startWebRtcAudio(enableMicrophone = false) {
     stopWebRtcAudio();
 
@@ -782,8 +846,11 @@
     };
 
     if (enableMicrophone) {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("Microphone access is not supported by your browser or requires HTTPS.");
+      if (!micAllowed()) {
+        showSecureHint();
+        const e = new Error(SECURE_TXT.title);
+        e.insecure = true;
+        throw e;
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       state.talkMediaStream = stream;
@@ -902,7 +969,7 @@
           el.btnLiveTalk.classList.add("primary");
         }
         if (el.liveTalkText) el.liveTalkText.textContent = "Talk to Door";
-        alert(`Could not start two-way talk: ${err.message}. Please check microphone permission.`);
+        if (!err.insecure) alert(`Could not start two-way talk: ${err.message}. Please check microphone permission.`);
       }
     }
   }
@@ -2747,6 +2814,7 @@
     if (state.ringInterval) clearInterval(state.ringInterval);
     state.ringInterval = setInterval(playTelephoneRing, 3500);
 
+    if (!micAllowed()) showSecureHint();   // the call still connects, listening only
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         state.activeLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
@@ -2804,6 +2872,7 @@
   async function acceptIncomingCall() {
     if (state.ringInterval) clearInterval(state.ringInterval);
 
+    if (!micAllowed()) showSecureHint();   // the call still connects, listening only
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         state.activeLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
