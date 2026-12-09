@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.10.3 - Code clean-up
+- Code clean-up in the Scanner and the event sender (no change in behaviour).
+
 ## 1.10.2 - Scanner name, docs
 - The device finder is now simply called **Scanner** (menu, buttons and messages). It still finds Hikvision, Dahua
   and ONVIF devices the same way.

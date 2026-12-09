@@ -246,23 +246,38 @@ def refresh_ha_metadata(force: bool = False):
         if not force and now - _ha_cache["last_fetched"] < 30:
             return
 
+        # A failed call returns None: keep what we had (an empty list would lift every panel's room limits
+        # until the next publish, e.g. while Home Assistant restarts).
+        def _keep(fresh, key):
+            return _ha_cache.get(key, []) if fresh is None else fresh
+
         # 1. Fetch Areas
-        areas = ha_ws_call("config/area_registry/list") or []
+        areas_raw = ha_ws_call("config/area_registry/list")
+        areas = _keep(areas_raw, "areas")
 
         # 2. Fetch Devices
-        devices = ha_ws_call("config/device_registry/list") or []
+        devices = _keep(ha_ws_call("config/device_registry/list"), "devices")
 
         # 3. Fetch Entities
-        entities = ha_ws_call("config/entity_registry/list") or []
+        entities = _keep(ha_ws_call("config/entity_registry/list"), "entities")
 
         # 4. Fetch Users (skip Supervisor / content users that HA creates itself)
-        users = [u for u in (ha_ws_call("config/auth/list") or []) if not u.get("system_generated")]
-        for u in users:
-            u["is_admin"] = bool(u.get("is_owner")) or "system-admin" in (u.get("group_ids") or [])
+        users_raw = ha_ws_call("config/auth/list")
+        if users_raw is None:
+            users = _ha_cache.get("users", [])
+        else:
+            users = [u for u in users_raw if not u.get("system_generated")]
+            for u in users:
+                u["is_admin"] = bool(u.get("is_owner")) or "system-admin" in (u.get("group_ids") or [])
 
         # 5. Fetch States via REST
-        states_list = ha_rest_call("states") or []
-        states_dict = {s["entity_id"]: s for s in states_list}
+        states_list = ha_rest_call("states")
+        states_dict = ({s["entity_id"]: s for s in states_list} if states_list is not None
+                       else _ha_cache.get("states", {}))
+        # users + areas known (now or from an earlier fetch): only then may the room matrix be published
+        complete_users = users_raw is not None or _ha_cache.get("complete_users", False)
+        complete_areas = areas_raw is not None or _ha_cache.get("complete_areas", False)
+        complete = complete_users and complete_areas
 
         # Build area-to-devices map
         device_area_map = {}
@@ -290,7 +305,10 @@ def refresh_ha_metadata(force: bool = False):
             "entity_area_map": entity_area_map,
             "users": users,
             "states": states_dict,
-            "last_fetched": now,
+            "complete": complete,
+            "complete_users": complete_users,
+            "complete_areas": complete_areas,
+            "last_fetched": now if complete else now - 25,   # incomplete: try again in ~5 s
         }
         log.debug("Refreshed HA metadata: %d areas, %d entities, %d users.", len(areas), len(entities), len(users))
 
@@ -516,6 +534,10 @@ def publish_room_access() -> dict:
     perms = load_user_permissions()
     refresh_ha_metadata()
     with _cache_lock:
+        if not _ha_cache.get("complete"):
+            # never publish "no limits" just because Home Assistant did not answer (users/areas unknown)
+            log.warning("Room access not published: Home Assistant users/areas could not be read yet")
+            return {"ok": False, "restricted_users": None, "error": "Home Assistant users/areas not available yet"}
         users = {u["id"]: u for u in _ha_cache.get("users", [])}
         area_ids = {a.get("area_id") for a in _ha_cache.get("areas", [])}
     out = {}
@@ -537,11 +559,12 @@ def publish_room_access() -> dict:
 
 def _publish_loop():
     while True:
+        ok = False
         try:
-            publish_room_access()
+            ok = bool(publish_room_access().get("ok"))
         except Exception as e:  # never let the publisher die
             log.warning("Publishing room access failed: %s", e)
-        time.sleep(300)
+        time.sleep(300 if ok else 30)    # HA restarting / starting up: publish again soon
 
 
 # ------------------------------------------------------------------ HTTP Handler

@@ -2,6 +2,8 @@
 // frontend already has in `hass` (entities, devices, areas, floors). Same rules as the
 // add-on's Python discovery, so the strategy works with or without the add-on.
 
+import { langOf, translate } from "./i18n.js";
+
 export const GROUPS = [
   "access", "lights", "climates", "fans", "covers", "media", "cameras", "switches",
   "vacuums", "alarms", "valves", "scenes", "scripts", "temperature", "humidity", "air",
@@ -107,7 +109,7 @@ export function shortName(name, room) {
 
 /**
  * @param {object} hass
- * @param {object} opts { exclude_entities, hidden_areas, include_unassigned }
+ * @param {object} opts { exclude_entities, hidden_areas, include_unassigned, language }
  */
 export function buildModel(hass, opts = {}) {
   const exclude = new Set(opts.exclude_entities || []);
@@ -128,7 +130,8 @@ export function buildModel(hass, opts = {}) {
     if (hiddenAreas.has(a.area_id)) return;
     rooms[a.area_id] = mkRoom(a.area_id, a.name, { icon: a.icon, picture: a.picture, floor_id: a.floor_id });
   });
-  rooms.unassigned = mkRoom("unassigned", "General", { icon: "mdi:home-outline" });
+  // C4/C9: same word as AJ Panel ("General" / "عام")
+  rooms.unassigned = mkRoom("unassigned", translate(langOf(hass, opts.language), "general"), { icon: "mdi:home-outline" });
 
   const house = { weather: [], persons: [], updates: [], batteries: [] };
 

@@ -747,8 +747,7 @@ def notify_homeassistant_event(event_name: str, data: dict):
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=5) as r:
-            pass
+        urllib.request.urlopen(req, timeout=5).close()
     except Exception as e:
         log.debug("HA event trigger failed: %s", e)
 

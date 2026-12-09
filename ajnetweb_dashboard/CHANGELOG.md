@@ -1,5 +1,9 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.20.1 - "General" in Arabic
+- The room for devices without an area is called **عام** in Arabic (was always "General"), the same word as on the
+  AJ wall panels.
+
 ## 3.20.0 - Room Access panel features apply to the dashboard
 - The **Panel features** set per user in Room & Guest Pass → Room Access now apply to this dashboard too (phone,
   Companion app, browser), not only to AJ wall panels – both show the same (INTEGRATION.md C2, O14):

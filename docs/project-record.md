@@ -11,13 +11,31 @@ Versions at the time of writing:
 
 | Product | Version |
 |---|---|
-| Dashboard Suite + UI kit | 3.20.0 |
+| Dashboard Suite + UI kit | 3.20.1 |
 | Prayer & Adhan | 1.4.3 |
-| Intercom & Door Station | 1.10.2 |
-| CCTV & NVR Studio | 1.5.1 |
-| Room & Guest Pass Studio | 1.5.0 |
-| Remote Access | 1.5.0 |
+| Intercom & Door Station | 1.10.3 |
+| CCTV & NVR Studio | 1.5.2 |
+| Room & Guest Pass Studio | 1.5.1 |
+| Remote Access | 1.5.1 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Integration check fixes (Room & Guest Pass 1.5.1, Remote Access 1.5.1, Dashboard 3.20.1, CCTV 1.5.2, Intercom 1.10.3)
+
+**Asked for:** fix the issues of the integration check 2026-12-08.
+
+**Done:**
+1. Room & Guest Pass: a failed Home Assistant call no longer becomes an empty user list - the last known users/areas
+   are kept and nothing is published until they were read once (retry after 30 s). Before, every panel and limited
+   dashboard could see the whole home for up to 5 min after an HA restart. Tests added.
+2. Remote Access `audio.py`: `ajcast` counts as the sharing receiver (C10); platform alert text "AJ Cast / AriaCast".
+3. Crash reason: new panel field `crash_info` (AJ Panel 0.13.4) passed through; the platform alert shows it.
+4. O5: agent `PANEL_FIELDS` + `ha`, `room_access` (private), `zigbee_serial`, `crash_info`; platform alert
+   `health_audio_panel_ha` for panels whose Home Assistant sign-in fails.
+5. Dashboard: the room without an area is "عام" in Arabic (`i18n.js` key `general`), bundle rebuilt.
+6. INTEGRATION.md: C17 response fields `reason`, `dns_error`; versions.
+7. Lint: unused `global` / locals removed (no behaviour change).
 
 ---
 

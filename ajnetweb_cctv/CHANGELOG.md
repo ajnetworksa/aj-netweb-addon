@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb CCTV & NVR Studio
 
+## 1.5.2 - Code clean-up
+- Code clean-up in the Scanner (no change in behaviour).
+
 ## 1.5.1 - Scanner name, docs
 - The device finder is now simply called **Scanner** (menu, buttons and messages). It still finds Hikvision, Dahua
   and ONVIF devices the same way.

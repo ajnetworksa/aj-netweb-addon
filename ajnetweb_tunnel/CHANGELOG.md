@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1 - AJ Cast and panel status in the health checks
+- AJ Cast counts as the "Play my phone" receiver - no more false "AriaCast Receiver is missing" alert on sites that
+  run AJ Cast.
+- AJ wall panels report more to your installer: their Home Assistant connection (so a panel whose sign-in was
+  rejected raises an alert), the Zigbee bridge serial set-up, the short reason of the last crash (AJ Panel 0.13.4+)
+  and, only with installer management allowed, their room limits.
+
 ## 1.5.0 - Local HTTPS at home
 - **New: a secure https address at home, set up by itself.** Browsers only allow the microphone on https pages,
   so the intercom could not talk back when Home Assistant was opened as `http://<ip>` at home. Each activated home

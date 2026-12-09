@@ -16,7 +16,7 @@ export const STRINGS = {
     unlock_q: "Open {name}?", unavailable: "Offline devices", low_battery: "Low batteries",
     updates: "Updates available", support: "Support", open_now: "Open right now",
     door_station: "Door station", cctv: "CCTV", menu: "More", target: "Set to",
-    nothing_here: "No devices in this room yet.",
+    nothing_here: "No devices in this room yet.", general: "General",
     fajr: "Fajr", sunrise: "Sunrise", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha",
     next_prayer: "Next prayer", in_time: "in", hours_short: "h", minutes_short: "min", adhan: "Adhan",
     adhan_on: "Adhan on", adhan_off: "Adhan off", mute_next: "Mute next", play_adhan: "Play adhan",
@@ -51,6 +51,7 @@ export const STRINGS = {
     new_devices_hint: "These show under **General**. Give each one a room (Settings → Devices → the device → ✏️ Area) and it moves to that room on every screen by itself.",
   },
   ar: {
+    general: "عام",
     morning: "صباح الخير", afternoon: "مساء الخير", evening: "مساء الخير", night: "تصبح على خير",
     lights_on: ["إضاءة تعمل", "إضاءة تعمل"], ac_running: ["مكيف يعمل", "مكيفات تعمل"],
     open: ["مفتوح", "مفتوحة"], alerts: ["تنبيه", "تنبيهات"], playing: ["قيد التشغيل", "قيد التشغيل"],
