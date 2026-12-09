@@ -13,11 +13,23 @@ Versions at the time of writing:
 |---|---|
 | Dashboard Suite + UI kit | 3.20.1 |
 | Prayer & Adhan | 1.4.3 |
-| Intercom & Door Station | 1.10.3 |
-| CCTV & NVR Studio | 1.5.2 |
+| Intercom & Door Station | 1.10.4 |
+| CCTV & NVR Studio | 1.5.3 |
 | Room & Guest Pass Studio | 1.5.1 |
 | Remote Access | 1.5.1 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Scanner types (Intercom 1.10.4, CCTV 1.5.3)
+
+**Asked for:** a Hikvision DS-KV9503-WBE1 (and access control) showed as "IP Camera" in the Scanner.
+
+**Done:** model rules for every Hikvision intercom/access family (DS-KV/KD/KS door stations, DS-KB doorbells, DS-KH indoor,
+DS-K1T/K1A/K1F terminals, DS-K2 controllers) and Dahua (VTO, VTH, ASI/ASA, ASC); identical in both add-ons; tests with
+17 models (`tests/test_scanner_classify.py`).
+
+**Open:** the vendor "smart station" (app id 7551000) still needs its own type – waiting for the probe log.
 
 ---
 

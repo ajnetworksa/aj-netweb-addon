@@ -1,5 +1,11 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.10.4 - Scanner knows access control and all Hikvision door stations
+- The Scanner recognises every Hikvision intercom family by its model (DS-KV… door stations such as DS-KV9503-WBE1,
+  DS-KD…, DS-KB… doorbells, DS-KH… indoor displays), Hikvision access control terminals (DS-K1T…, DS-K1A…) and
+  controllers (DS-K2…), and Dahua VTO / VTH / ASI / ASC. Before, models outside a short list showed as "IP Camera".
+  Access terminals and controllers are added like door stations (door open over ISAPI).
+
 ## 1.10.3 - Code clean-up
 - Code clean-up in the Scanner and the event sender (no change in behaviour).
 
