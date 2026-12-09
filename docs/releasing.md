@@ -16,7 +16,7 @@ How a change gets from a pull request to client Home Assistant boxes.
    `README.md` and `DOCS.md`, and to the UI kit's `docs/` and `dev/` folders, don't need a bump.
 3. Merge into **`beta`** first to try it on pilot sites, then merge `beta` into **`main`** for everyone.
 4. When a version changes on `main` or `beta`, the *Add-on images* workflow builds that add-on for amd64 and
-   aarch64 and pushes `ghcr.io/ajnetworksa/{arch}-addon-<add-on>:<version>`. On `main` it also tags
+   aarch64 (aarch64 on GitHub's native ARM runner, no emulation) and pushes `ghcr.io/ajnetworksa/{arch}-addon-<add-on>:<version>`. On `main` it also tags
    `<add-on>-v<version>` and publishes a GitHub release with that version's changelog section.
 
 ## Channels
