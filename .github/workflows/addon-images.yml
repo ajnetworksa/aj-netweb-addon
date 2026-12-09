@@ -150,5 +150,10 @@ jobs:
             fi
             # The release notes are this version's CHANGELOG section.
             awk -v v="$version" '/^## /{p = ($2 == v)} p' "$addon/CHANGELOG.md" | tail -n +2 > notes.md
-            gh release create "$tag" --target "$GITHUB_SHA" --title "$name $version" --notes-file notes.md
+            # The images are already published at this point; a failed release note must not hide that.
+            if ! gh release create "$tag" --target "$GITHUB_SHA" --title "$name $version" --notes-file notes.md; then
+              echo "::warning::Could not create the GitHub release $tag (images are published). Check Settings -> Actions -> General -> Workflow permissions = Read and write, then re-run this job."
+              failed=1
+            fi
           done
+          [ -z "${failed:-}" ] || echo "Some release notes are missing - see the warnings above."
