@@ -34,7 +34,9 @@ To ensure household members, guests, or wall-mount touch panels cannot accidenta
   - Inter-room display communication.
   - Multi-station switcher pills (view feeds across multiple door stations).
 - **Hidden / Restricted Elements**:
-  - Scanner tab (finds Hikvision, Dahua and ONVIF devices).
+  - Scanner tab (finds Hikvision, Dahua and ONVIF devices). It tells door stations (DS-KV/KD, VTO), doorbells (DS-KB),
+    indoor displays (DS-KH, VTH), access control terminals (DS-K1T/K1A, ASI) and controllers (DS-K2, ASC) apart from
+    cameras by their model; access terminals and controllers are added like a door station (door open).
   - Access Passes & QR Code / PIN provisioning tab.
   - Hardware Settings, Device Adoption, Manual Station Add/Edit/Delete buttons.
   - RFID reader enrollment triggers.

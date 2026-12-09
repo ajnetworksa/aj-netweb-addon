@@ -43,13 +43,24 @@ def get_arp_table() -> Dict[str, str]:
     return arp_map
 
 
+# Intercom and access control models (Hikvision DS-K… / Dahua VTO, VTH, ASI …). Order matters: the most specific
+# family first. Access terminals and controllers are adopted like door stations (door open over ISAPI / CGI).
+_INTERCOM_RULES = (
+    (r"DS-?KH\d|\bKH\d{3,}|VTH\d|INDOOR (STATION|DISPLAY|MONITOR)", "indoor_station", "Indoor Touch Display"),
+    (r"DS-?KB\d|\bKB\d{3,}|VIDEO DOORBELL|DB\d{2}-", "door_station", "Video Doorbell"),
+    (r"DS-?K1T\d|DS-?K1A\d|DS-?K1F\d|DS-?K1\w*-?FACE|ASI\d|ASA\d|FACE RECOGNITION TERMINAL|ACCESS CONTROL TERMINAL",
+     "door_station", "Access Control Terminal"),
+    (r"DS-?K2\d|DS-?K26|ASC\d|ACCESS CONTROLLER", "door_station", "Access Controller"),
+    (r"DS-?K[VDS]\d|\bK[VD]\d{3,}|VTO\d|DOOR ?STATION|VILLA DOOR|OUTDOOR STATION", "door_station", "Villa Door Station"),
+)
+
+
 def classify_device(model: str, desc: str = "") -> tuple[str, str]:
     """Classify device into (category_key, human_readable_label)."""
     text = f"{model} {desc}".upper()
-    if any(k in text for k in ["KV8", "KV6", "KV7", "KD8", "KD9", "VTO", "DOORSTATION", "DOOR STATION", "VILLA DOOR"]):
-        return "door_station", "Villa Door Station"
-    if any(k in text for k in ["KH9", "KH8", "KH6", "VTH", "INDOOR STATION", "INDOOR DISPLAY", "DISPLAY"]):
-        return "indoor_station", "Indoor Touch Display"
+    for pattern, key, label in _INTERCOM_RULES:
+        if re.search(pattern, text):
+            return key, label
     if any(k in text for k in ["7604", "7608", "7616", "7716", "7732", "8616", "9632", "NXI", "NVR", "DVR", "XVR"]):
         return "nvr", "Network Video Recorder (NVR)"
     if any(k in text for k in ["H6C", "H3C", "C6N", "TY1", "TY2", "EZVIZ"]):
