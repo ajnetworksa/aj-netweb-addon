@@ -58,7 +58,9 @@ jobs:
   build:
     needs: plan
     if: needs.plan.outputs.addons != '[]'
-    runs-on: ubuntu-latest
+    # aarch64 builds on GitHub's native ARM runner (free for public repositories). Under QEMU emulation the
+    # compiled Remote Access agent took ~5 min per module (~25 min per build); natively it takes a few minutes.
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -100,8 +102,6 @@ jobs:
             echo "found=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - if: steps.exists.outputs.found != 'true'
-        uses: docker/setup-qemu-action@v3
       - if: steps.exists.outputs.found != 'true'
         uses: docker/setup-buildx-action@v3
 
