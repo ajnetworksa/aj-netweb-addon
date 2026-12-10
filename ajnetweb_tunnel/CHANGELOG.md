@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.2 - Version Bumped
+- Version bump; rebuilt UI bundle.
+
 ## 1.5.1 - AJ Cast and panel status in the health checks
 - AJ Cast counts as the "Play my phone" receiver - no more false "AriaCast Receiver is missing" alert on sites that
   run AJ Cast.

@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb Room & Guest Pass Studio
 
+## 1.5.2 - Version Bumped
+- Version bump; rebuilt UI bundle.
+
 ## 1.5.1 - Room limits stay while Home Assistant restarts
 - **Fixed (security):** when Home Assistant did not answer for a moment (restart, add-on start-up), Room Access could
   publish an empty user list - every wall panel and every limited user's dashboard then showed the whole home for up

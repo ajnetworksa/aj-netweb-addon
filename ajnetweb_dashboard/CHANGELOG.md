@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.22.1 - Version Bumped
+- Version bump; rebuilt the card suite (3.22.1).
+
 ## 3.22.0 - Links: a switch controls a dimmer, replace a device in one step
 - New Studio tab **Links**: pick a wall switch or button and the lights (dimmers) it controls, choose how it works –
   *switch on/off = light on/off* (optionally kept in step when the light is changed from the app or by voice),

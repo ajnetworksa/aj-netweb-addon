@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb CCTV & NVR Studio
 
+## 1.5.4 - Version Bumped
+- Version bump; rebuilt UI bundle.
+
 ## 1.5.3 - Scanner tells intercoms apart from cameras
 - The Scanner shows Hikvision / Dahua door stations, indoor displays and access control terminals as what they are
   instead of "IP Camera" (same rules as the Intercom add-on).
