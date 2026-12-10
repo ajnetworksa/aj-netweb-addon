@@ -13,11 +13,35 @@ Versions at the time of writing:
 |---|---|
 | Dashboard Suite + UI kit | 3.20.1 |
 | Prayer & Adhan | 1.4.3 |
-| Intercom & Door Station | 1.11.0 |
+| Intercom & Door Station | 1.12.0 |
 | CCTV & NVR Studio | 1.5.3 |
 | Room & Guest Pass Studio | 1.5.1 |
 | Remote Access | 1.5.1 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Intercom 1.12.0 – smart stations (SIP face terminals), Secure button
+
+**Asked for:** support the vendor's new face-terminal door station (test report of 2026-12-10), several stations at
+once, and a security check – anyone on the LAN could watch the camera and send DTMF over SIP.
+
+**Found:** the station runs an auto-answer SIP stack on 5060 (TCP+UDP) with no authentication (video, audio, DTMF);
+no RTSP; web API on HTTP with a default password; built-in Asterisk with default accounts; vendor app protocol on
+8189/8089 (OpenDoor without a password, from the panel app). Its firmware has a Home Assistant service that can
+register to a SIP server with a password and publish to MQTT.
+
+**Done:** brand `smartstation` (`intercom_smartstation.py`), SIP registrar + call bridge (`sip_station.py`, TCP 5070,
+digest auth, one random account per station in `/data/smartstation_secrets.json` 0600), go2rtc exec relay
+(`sip_relay.py`) that publishes the call to go2rtc's local RTSP (127.0.0.1:18554) and carries talk back (A-law →
+µ-law), **Secure** button with checks (5060/15060 answer test, 8189 warning, entity discovery).
+
+**Decisions:** the add-on itself is the SIP server (no Asterisk to install); the network rule (door-station VLAN) is
+documented as the real fix because the firmware has no SIP TLS; unlock goes through the station's MQTT lock entity,
+not DTMF (DTMF never moved the relay in the test).
+
+**Open:** on-site test with the first station (registration, ring INVITE, media, MQTT entity names);
+guest passes / face enrolment through `Accounts/*` once its API shape is known without probing.
 
 ---
 

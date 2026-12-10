@@ -43,6 +43,8 @@
     }
   }
 
+  const BRAND_LABEL = { hikvision: "Hikvision", dahua: "Dahua", generic: "Other brand", smartstation: "Smart station" };
+  const SMART_FIELDS = [["manualStationSmartDoor", "door_1_action"], ["manualStationSmartRing", "ring_entity"]];
   const state = {
     configured: false,
     brand: "auto",
@@ -565,7 +567,7 @@
       if (el.labelDoor2) el.labelDoor2.textContent = state.door2Name;
       if (el.btnQuickUnlock) el.btnQuickUnlock.innerHTML = `Open ${state.door1Name}`;
 
-      const brandTitle = { hikvision: "Hikvision", dahua: "Dahua", generic: "Other brand" }[data.brand] || "Door station";
+      const brandTitle = { hikvision: "Hikvision", dahua: "Dahua", generic: "Other brand", smartstation: "Smart station" }[data.brand] || "Door station";
       const loginOk = data.login_ok !== false;
       el.intercomBrandBadge.textContent = loginOk ? brandTitle : `${brandTitle} · login failed`;
       el.intercomBrandBadge.className = loginOk ? "badge success" : "badge warning";
@@ -2243,8 +2245,10 @@
               </div>
             </div>
             <div class="dev-item-actions">
-              <span class="${brandPillClass}">${escapeHtml((d.brand || "auto").toUpperCase())}</span>
+              <span class="${brandPillClass}">${escapeHtml(BRAND_LABEL[d.brand] || (d.brand || "auto").toUpperCase())}</span>
               <span class="badge ${d.online !== false ? "success" : "danger"}">${d.online !== false ? "● Online" : "○ Offline"}</span>
+              ${d.brand === "smartstation" ? `<span class="badge ${d.secured ? "success" : "danger"}">${d.secured ? "Secured" : "Not secured"}</span>
+              <button class="secondary-btn btn-secure-station admin-only" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem;">Secure</button>` : ""}
               <button class="secondary-btn btn-edit-door-station admin-only" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem;">Edit</button>
               <button class="secondary-btn btn-delete-door-station admin-only" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem; color:var(--danger);">Delete</button>
             </div>
@@ -2258,6 +2262,10 @@
         const st = state.doorStations.find((d) => d.id === btn.dataset.id);
         if (st) openManualStationModal("door_station", st);
       });
+    });
+
+    el.configuredDoorStationsList.querySelectorAll(".btn-secure-station").forEach((btn) => {
+      btn.addEventListener("click", () => openSecureModal(btn.dataset.id));
     });
 
     el.configuredDoorStationsList.querySelectorAll(".btn-delete-door-station").forEach((btn) => {
@@ -2338,6 +2346,7 @@
       if (el.manualStationHost) el.manualStationHost.value = station.host || "";
       if (el.manualStationBrand) el.manualStationBrand.value = station.brand || "auto";
       GENERIC_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); if (f) f.value = station[key] || ""; });
+      SMART_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); if (f) f.value = station[key] || ""; });
       const tw = document.getElementById("manualStationTwoWay");
       if (tw) tw.checked = station.two_way_audio !== false;
       if (el.manualStationHttpPort) el.manualStationHttpPort.value = station.http_port || 80;
@@ -2368,7 +2377,7 @@
       }
     }
 
-    if (!station) GENERIC_FIELDS.forEach(([id]) => { const f = document.getElementById(id); if (f) f.value = ""; });
+    if (!station) GENERIC_FIELDS.concat(SMART_FIELDS).forEach(([id]) => { const f = document.getElementById(id); if (f) f.value = ""; });
     syncGenericFields();
     if (el.manualStationModal) el.manualStationModal.style.display = "flex";
   }
@@ -2376,9 +2385,51 @@
   // "Other brand" door stations (intercom_generic.py): RTSP + Home Assistant entities
   const GENERIC_FIELDS = [["manualStationRtspUrl", "rtsp_url"], ["manualStationSnapshotUrl", "snapshot_url"], ["manualStationCameraEntity", "camera_entity"], ["manualStationRingEntity", "ring_entity"], ["manualStationDoor1Action", "door_1_action"], ["manualStationDoor2Action", "door_2_action"], ["manualStationAnswerUrl", "answer_url"], ["manualStationHangupUrl", "hangup_url"]];
 
+
+  // "Secure this station" (smart stations): server turns off the open SIP port and checks it
+  let secureStationId = null;
+  function openSecureModal(id) {
+    const st = (state.doorStations || []).find((d) => d.id === id);
+    secureStationId = id;
+    const m = document.getElementById("secureStationModal");
+    document.getElementById("secureStationTitle").textContent = `Secure ${st ? st.name : "station"}`;
+    document.getElementById("secureStationResult").innerHTML = "";
+    document.getElementById("secureMqttUser").value = "";
+    document.getElementById("secureMqttPass").value = "";
+    m.style.display = "flex";
+  }
+  function closeSecureModal() { document.getElementById("secureStationModal").style.display = "none"; }
+  async function runSecure() {
+    const btn = document.getElementById("btnSecureRun");
+    const out = document.getElementById("secureStationResult");
+    btn.disabled = true;
+    out.innerHTML = '<p class="form-hint">Working… this takes up to a minute.</p>';
+    const res = await safeFetchJson("api/stations/secure", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ station_id: secureStationId,
+        mqtt_username: document.getElementById("secureMqttUser").value.trim(),
+        mqtt_password: document.getElementById("secureMqttPass").value }),
+    });
+    btn.disabled = false;
+    document.getElementById("secureMqttPass").value = "";
+    const d = res.data || {};
+    const steps = (d.steps || []).map((s) => `<li class="${s.ok === false ? "bad" : s.ok ? "ok" : ""}">${s.ok === false ? "✕" : s.ok ? "✓" : "•"} ${escapeHtml(s.step)}${s.detail ? ` – <span class="muted">${escapeHtml(s.detail)}</span>` : ""}</li>`).join("");
+    out.innerHTML = (d.error ? `<p class="form-hint" style="color:var(--danger);">${escapeHtml(d.error)}</p>` : "") +
+      (steps ? `<ul class="secure-steps">${steps}</ul>` : "");
+    if (d.ok) {
+      ajn.toast(d.secured ? "Station secured" : "Done with warnings – see the list", d.secured ? "ok" : "warn");
+      await loadConfiguredStations();
+    }
+  }
+  ["btnSecureClose", "btnSecureCancel"].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener("click", closeSecureModal); });
+  { const b = document.getElementById("btnSecureRun"); if (b) b.addEventListener("click", runSecure); }
+
   function syncGenericFields() {
     const isDoor = (el.manualStationCategory && el.manualStationCategory.value) !== "indoor_station";
     const on = isDoor && el.manualStationBrand && el.manualStationBrand.value === "generic";
+    const smart = isDoor && el.manualStationBrand && el.manualStationBrand.value === "smartstation";
+    const sm = document.getElementById("manualStationSmart");
+    if (sm) sm.style.display = smart ? "block" : "none";
     if (el.manualStationGeneric) el.manualStationGeneric.style.display = on ? "block" : "none";
     const rtsp = document.getElementById("manualStationRtspUrl");
     if (rtsp) rtsp.required = on;
@@ -2408,6 +2459,9 @@
     if (cat === "door_station") {
       payload.door_1_name = el.manualStationDoor1.value.trim();
       payload.door_2_name = el.manualStationDoor2.value.trim();
+      if (payload.brand === "smartstation") {
+        SMART_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); payload[key] = f ? f.value.trim() : ""; });
+      }
       if (payload.brand === "generic") {
         GENERIC_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); payload[key] = f ? f.value.trim() : ""; });
         const tw = document.getElementById("manualStationTwoWay");

@@ -128,6 +128,53 @@ RTSP camera works through **Other brand (RTSP + Home Assistant)**:
 If you paste an address with `user:password@` in it, the add-on moves the login into the username/password fields;
 addresses are stored without passwords. Every station rings on its own now (not only the first one).
 
+## Smart stations (face terminals with SIP)
+
+Face-terminal door stations whose web page has a *Home Assistant* menu (vendor software `H26B…7551000`). They have
+no RTSP; video, talk and ring go over SIP through this add-on. Several stations work at the same time.
+
+**Set up**
+
+1. Add the station (Scanner or *+ Add Door Station Manually*), brand **Smart station**, its IP, and its **web login**
+   (change the factory password on the station first).
+2. In Home Assistant create a user for the station's MQTT (Settings → People → Users, *not* an administrator). The
+   **Mosquitto broker** add-on must run; it accepts Home Assistant users.
+3. Press **Secure** next to the station, enter that MQTT login, press **Secure now**. The add-on:
+   - creates a random SIP account for this station (kept in the add-on only, never shown);
+   - switches the station's Home Assistant service on: SIP *server_register* to this add-on (TCP 5070) and MQTT to
+     your broker (door open, door state, doorbell and access events);
+   - turns **off** the station's old SIP client on port 5060 (answers anyone with video and audio, no password) and
+     its built-in phone server (default accounts);
+   - waits until the station has signed in, then **checks** that ports 5060 and 15060 no longer answer a call without
+     a password, and warns when the vendor app port 8189 is open;
+   - finds the lock and doorbell entities the station made in Home Assistant and uses them for *Open door* and ring.
+     Press **Secure** again a minute later if they were not there yet, or pick them in the station's settings.
+4. The station shows **Secured** when it is signed in to the add-on.
+
+**Network (the strongest protection – do it on every site)**
+
+Put door stations in their own network (VLAN / guest network) and allow only:
+
+| From → To | Port | Why |
+|---|---|---|
+| Home Assistant → station | TCP 80 | web API (set-up, snapshots) |
+| station → Home Assistant | TCP 5070 | SIP registration and calls (with password) |
+| station ↔ Home Assistant | UDP 41000–41099 (add-on) / 40000–40031 (station) | live video and talk |
+| station → Home Assistant | TCP 1883 | MQTT (door open, events) |
+
+Block everything else, in particular other devices → station 5060, 15060, 8189, 8089 (UDP), 9527, 15555, and the
+station's internet access. This firmware has **no SIP encryption**: the password stops strangers calling the station,
+it does not hide the picture on a shared network.
+
+| Secure shows | What to do |
+|---|---|
+| ✕ *Sign in to the station – login refused* | wrong web password in the station's settings |
+| ✕ *Station signed in to this add-on – not yet* | the station cannot reach TCP 5070 on Home Assistant: allow it on the router / VLAN |
+| ✕ *Port 5060 / 15060 … still answers* | the firmware keeps it open: block it on the router / VLAN |
+| • *Vendor app port 8189 open* | block it unless the vendor's panel app is used |
+| ✕ *MQTT broker – nothing answers on …:1883* | install / start the Mosquitto broker add-on |
+| Log: *Door station … wrong SIP password from …* | someone (or an old station config) tries to register: press **Secure** again |
+
 ## Wall panels: door calls and room calls (`/api/panel`)
 
 Port 8091 stays closed to the network, **except** `/api/panel/*`, which every request must call with
@@ -151,6 +198,9 @@ The token travels like the panel's normal Home Assistant traffic (plain HTTP on 
 treat the villa Wi-Fi as trusted or put panels on their own VLAN.
 
 ## Live view and talk-back (go2rtc)
+
+Smart stations: go2rtc starts the call through the add-on only while someone watches (local RTSP 127.0.0.1:18554,
+not reachable from the network) and hangs up when the last viewer leaves.
 
 The add-on runs its own **go2rtc** for live video and two-way audio (Home Assistant's built-in go2rtc cannot be used
 by add-ons any more). Nothing to set up:

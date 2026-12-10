@@ -1,0 +1,251 @@
+"""
+"Smart station" door stations (H26B face terminals, app id 7551000): web API on HTTP 80, SIP, no RTSP.
+
+- Ring:        the station calls the add-on's SIP registrar after "Secure this station" (sip_station.py);
+               optionally a Home Assistant entity from the station's MQTT service (ring_entity).
+- Live / talk: SIP call through the add-on, published to the add-on's go2rtc (sip_relay.py exec source).
+- Door:        door_1_action (Home Assistant lock/button made by the station's MQTT service), else DTMF during
+               a live call is NOT used - it was never seen to move the relay.
+- Snapshot:    latest image of the station's passage records, or camera_entity.
+
+secure() turns off what answers without a password (legacy SIP client on 5060, built-in PBX) and points the
+station's Home Assistant service at this add-on with a random SIP password. Nothing here is sent to panels.
+"""
+import logging
+import re
+import time
+
+from intercom_generic import GenericIntercomClient
+
+log = logging.getLogger("ajnetweb_intercom.smartstation")
+
+try:
+    import requests
+except ImportError:  # unit tests
+    requests = None
+
+API = "/api"
+
+
+def slug(text: str) -> str:
+    return re.sub(r"_+", "_", re.sub(r"[^a-z0-9]+", "_", (text or "").lower())).strip("_")
+
+
+class SmartStationError(Exception):
+    pass
+
+
+class SmartStationClient(GenericIntercomClient):
+    brand = "smartstation"
+
+    def __init__(self, dev: dict, ha=None, sip=None, timeout: int = 5):
+        super().__init__(dev, ha=ha, timeout=timeout)
+        self.host = (dev.get("host") or "").strip()
+        self.http_port = int(dev.get("http_port", 80) or 80)
+        self.username = dev.get("username") or "admin"
+        self.password = dev.get("password") or ""
+        self.sip = sip
+        self.session = requests.Session() if requests else None
+        self._logged_in = 0.0
+
+    # -- web API
+    def _url(self, path: str) -> str:
+        return f"http://{self.host}:{self.http_port}{API}{path}"
+
+    def login(self) -> None:
+        if not self.session:
+            raise SmartStationError("requests missing")
+        try:
+            r = self.session.post(self._url("/login"), json={"username": self.username, "password": self.password},
+                                  timeout=self.timeout)
+            body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        except (requests.RequestException, ValueError) as e:
+            raise SmartStationError(f"station not reachable: {type(e).__name__}") from None
+        if r.status_code != 200 or not self.session.cookies.get("session_id") or body.get("ok") is False:
+            raise SmartStationError("login refused - check the station's web password")
+        self._logged_in = time.time()
+
+    def api(self, method: str, path: str, body=None):
+        if time.time() - self._logged_in > 600:
+            self.login()
+        for attempt in (1, 2):
+            try:
+                if method == "GET":
+                    r = self.session.get(self._url(path), timeout=self.timeout)
+                else:
+                    r = self.session.post(self._url(path), json=body if body is not None else {}, timeout=self.timeout)
+            except requests.RequestException as e:
+                raise SmartStationError(f"station not reachable: {type(e).__name__}") from None
+            if r.status_code in (401, 403) and attempt == 1:
+                self.login()
+                continue
+            if r.status_code != 200:
+                raise SmartStationError(f"{path}: HTTP {r.status_code}")
+            try:
+                data = r.json()
+            except ValueError:
+                return r.content
+            failed = isinstance(data, dict) and (data.get("ok") is False or (
+                "ok" not in data and data.get("code") not in (None, 0, "0", 200, "200", "OK", "ok")))
+            if failed:
+                raise SmartStationError(f"{path}: {data.get('msg') or data.get('message') or data.get('code')}")
+            return data.get("data", data) if isinstance(data, dict) else data
+        raise SmartStationError(f"{path}: login refused")
+
+    @staticmethod
+    def probe(host: str, port: int = 80, timeout: int = 3) -> bool:
+        """Is this a smart station? (its web bundle serves /api/login with JSON)."""
+        if requests is None:
+            return False
+        try:
+            r = requests.post(f"http://{host}:{port}{API}/login", json={"username": "", "password": ""},
+                              timeout=timeout)
+            return r.headers.get("content-type", "").startswith("application/json") and \
+                any(k in r.text for k in ('"ok"', '"code"'))
+        except requests.RequestException:
+            return False
+
+    # -- interface used by the server
+    def get_device_info(self) -> dict:
+        try:
+            cfg = self.api("GET", "/device/ThirdPartyPlatform/HomeAssistant/GetConfig") or {}
+        except SmartStationError as e:
+            log.warning("Smart station %s: %s", self.host, e)
+            return {"model": "Smart station", "serial": "Unknown", "brand": "smartstation", "firmware": ""}
+        return {"model": cfg.get("device_model") or "Smart station",
+                "serial": cfg.get("device_identifier") or cfg.get("device_id") or self.host,
+                "brand": "smartstation", "firmware": cfg.get("software_version") or ""}
+
+    def get_call_status(self) -> dict:
+        sid = self.dev.get("id")
+        if self.sip and sid and self.sip.ringing(sid):
+            return {"state": "ringing"}
+        if self.sip and sid and self.sip.active_call(sid):
+            return {"state": "talking"}
+        return {"state": "idle"}
+
+    def can_talk(self) -> bool:
+        return bool(self.sip and self.dev.get("id") and self.sip.registered(self.dev["id"]))
+
+    def go2rtc_sources(self) -> list:
+        sid = self.dev["id"]
+        return [f"exec:python3 -I /app/sip_relay.py video {sid} {{output}}#killsignal=15#killtimeout=3",
+                f"exec:python3 -I /app/sip_relay.py talk {sid}#backchannel=1#audio=alaw/8000"]
+
+    def get_rtsp_url(self) -> str:
+        return ""                       # no RTSP on this firmware
+
+    def get_snapshot(self):
+        img = super().get_snapshot()    # camera_entity, if set
+        if img:
+            return img
+        try:
+            recs = self.api("POST", "/device/PassageRecordManager/GetPassageRecordList", {})
+        except SmartStationError:
+            return None
+        items = recs.get("list") if isinstance(recs, dict) else recs
+        for rec in items or []:
+            name = rec.get("image") or rec.get("imagePath") or rec.get("snapshot") if isinstance(rec, dict) else None
+            if name:
+                try:
+                    data = self.api("GET", f"/device/PassageRecordManager/GetImage?image={requests.utils.quote(name)}")
+                except SmartStationError:
+                    return None
+                return data if isinstance(data, (bytes, bytearray)) and data[:2] == b"\xff\xd8" else None
+        return None
+
+    def call_action(self, action: str) -> bool:
+        sid = self.dev.get("id")
+        if action in ("reject", "hangup") and self.sip and sid:
+            self.sip.reject_ring(sid)
+            call = self.sip.active_call(sid)
+            if call:
+                call.hangup()
+        return True
+
+    def listen_ring(self, event_callback):
+        """Rings come from the SIP registrar (server wires it); an MQTT ring entity is watched as well."""
+        if self.dev.get("ring_entity") and self.ha:
+            return super().listen_ring(event_callback)
+        while True:
+            time.sleep(3600)
+
+    # -- "Secure this station"
+    def ha_service_config(self, name: str, account: dict, my_ip: str, mqtt: dict) -> dict:
+        return {
+            "schema_version": 1,
+            "service_enabled": True,
+            "device_name": f"AJ {name}"[:40],
+            "remote_unlock_enabled": True,
+            "locks": [{"id": 1, "name": self.dev.get("door_1_name") or "Door", "exposed": True,
+                       "remote_unlock_enabled": True}],
+            "mqtt": ({"enabled": True, "broker_host": my_ip, "broker_port": int(mqtt.get("port") or 1883),
+                      "username": mqtt["username"], "password": mqtt["password"],
+                      "client_id": f"ajn-{slug(name)}"[:23], "keep_alive_sec": 60,
+                      "discovery_prefix": "homeassistant", "base_topic": f"ajnetweb/{slug(name) or 'door'}"}
+                     if mqtt.get("username") and mqtt.get("password") else {"enabled": False}),
+            "sync": {"door_state": True, "doorbell_event": True, "unlock_result": True, "access_record": True,
+                     "person_id": True, "person_name": True, "call_state": True, "call_record": True},
+            "sip": {"enabled": True, "mode": "server_register", "transport": "tcp",
+                    "target_user": "ajn", "target_host": my_ip, "target_port": self.sip_port,
+                    "registrar_host": my_ip, "registrar_port": self.sip_port,
+                    "username": account["username"], "auth_username": account["username"],
+                    "password": account["password"], "domain": my_ip, "realm": "ajnetweb",
+                    "proxy_host": my_ip, "proxy_port": self.sip_port, "register_expires": 300,
+                    "call_timeout_sec": 60, "incoming_calls_enabled": True, "outgoing_calls_enabled": True,
+                    "video_enabled": True, "video_stream": "main", "rtp_start_port": 40000, "rtp_end_port": 40031},
+        }
+
+    sip_port = 5070
+
+    def secure(self, name: str, account: dict, my_ip: str, mqtt: dict) -> list:
+        """Lock the station down; returns steps [{"step", "ok", "detail"}]. Never logs or returns passwords."""
+        steps = []
+
+        def step(label, fn):
+            try:
+                detail = fn()
+                steps.append({"step": label, "ok": True, "detail": detail or ""})
+                return True
+            except SmartStationError as e:
+                steps.append({"step": label, "ok": False, "detail": str(e)})
+                return False
+
+        if not step("Sign in to the station", lambda: self.login()):
+            return steps
+        step("Home Assistant service: SIP account on this add-on" + (" + MQTT" if mqtt.get("username") else ""),
+             lambda: self.api("POST", "/device/ThirdPartyPlatform/HomeAssistant/SetConfig",
+                              self.ha_service_config(name, account, my_ip, mqtt)) and None)
+        step("Turn off the open SIP client (port 5060)",
+             lambda: self.api("POST", "/device/SipManager/SetClientConfig", {
+                 "enabled": False, "serverAddress": "", "serverPort": 5062, "username": "", "password": "",
+                 "domain": "", "transport": "UDP", "dtmfCodes": ["1", "2", "3", "4"]}) and None)
+        step("Turn off the built-in PBX (default accounts)",
+             lambda: self.api("POST", "/device/sip-server/settings/set", {"enabled": False}) and None)
+        if not mqtt.get("username"):
+            steps.append({"step": "MQTT (door open + events)", "ok": None,
+                          "detail": "no MQTT login given - add one so the door can be opened from Home Assistant"})
+        return steps
+
+    def ha_status(self) -> dict:
+        try:
+            st = self.api("GET", "/device/ThirdPartyPlatform/HomeAssistant/GetStatus") or {}
+        except SmartStationError as e:
+            return {"error": str(e)}
+        return {k: st.get(k) for k in ("process_state", "mqtt_state", "sip_state", "last_error_code")}
+
+    def guess_entities(self, states: list, name: str) -> dict:
+        """Entities the station's MQTT discovery made: {"door_1_action", "ring_entity"} (only what exists)."""
+        prefix = slug(f"AJ {name}")
+        out = {}
+        for st in states or []:
+            eid = st.get("entity_id", "")
+            dom, obj = eid.split(".", 1) if "." in eid else ("", "")
+            if not obj.startswith(prefix):
+                continue
+            if dom in ("lock", "button") and "door_1_action" not in out:
+                out["door_1_action"] = eid
+            elif dom in ("event", "binary_sensor") and ("bell" in obj or "ring" in obj or "call" in obj) \
+                    and "ring_entity" not in out:
+                out["ring_entity"] = eid
+        return out
