@@ -9,7 +9,8 @@ Areas and Floors – one dashboard that works on phones, tablets and wall panels
   public frontend API. No HACS, no card-mod, no forks to maintain.
 - **Installer workflow** – pick theme and views, hide rooms/devices, pin favourites, add your
   support details, deploy. Re-deploy any time after adding devices; settings are kept and the
-  previous layout is backed up automatically.
+  previous layout is backed up automatically. Deploy checks that Home Assistant really shows the dashboard and can
+  make it the default dashboard for everyone (it is a separate dashboard, it does not replace *Overview*).
 - **13 native themes** – Frosted Glass, Cyber Luxury, Nordic, Bento, OLED, Hospitality, Liquid Glass, Native Blur,
   Aurora, Desert Dusk, Material, Bubble, Pastel – plus each person's own Appearance.
 - **Wall Panel view** and set-up for wall tablets; house modes (Home, Away, Night …) with one tap.

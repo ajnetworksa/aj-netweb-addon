@@ -112,6 +112,7 @@
     bind("fLanguage", (el) => (p.language = el.value), (el) => (el.value = p.language || ""), "change");
     bind("fSidebar", (el) => (p.show_in_sidebar = el.checked), (el) => (el.checked = p.show_in_sidebar !== false), "change");
     bind("fAdmin", (el) => (p.require_admin = el.checked), (el) => (el.checked = !!p.require_admin), "change");
+    bind("fDefaultAll", (el) => (p.default_for_all = el.checked), (el) => (el.checked = !!p.default_for_all), "change");
     bind("fPanelLive", (el) => (p.panel_live_cameras = el.checked), (el) => (el.checked = p.panel_live_cameras !== false), "change");
     bind("fRoomTap", (el) => (p.room_tap = el.value), (el) => (el.value = p.room_tap || "popup"), "change");
     bind("fTariff", (el) => (p.energy_tariff = el.value), (el) => (el.value = p.energy_tariff || "auto"), "change");
@@ -332,8 +333,10 @@
       const warn = (res.steps || []).some((s) => s.ok === false);
       $("deployResult").innerHTML = `<div class="result ${warn ? "bad" : "ok"}">
         <b>${warn ? "Dashboard deployed with warnings – fix the ✕ items, then deploy again." : "Dashboard deployed."}</b><ul>${steps}</ul>
-        <div class="links">${main.map((v) =>
+        <div class="links"><a class="btn" href="${esc(base + "/home")}" target="_top">Open dashboard</a>${main.filter((v) => v.path !== "home").map((v) =>
           `<a class="btn small" href="${esc(base + "/" + v.path)}" target="_top">${esc(v.title)}</a>`).join("")}</div>
+        <p class="muted">It is a separate dashboard at <code>${esc(base)}</code> – it does not replace Overview.
+          Turn on "Default dashboard for everyone" to open it first on every phone and tablet.</p>
         <p class="muted">Tip: on wall tablets open <code>${esc(base)}/tablet</code> in the Companion app or kiosk browser.
           Room photos come from Settings → Areas (add a picture to each area). If the page shows
           "Custom element doesn't exist", refresh the browser once to load the new UI kit.</p></div>`;

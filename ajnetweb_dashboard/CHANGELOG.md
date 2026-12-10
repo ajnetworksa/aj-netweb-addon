@@ -1,5 +1,15 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.21.0 - Deploy you can see: Open button, sidebar check, default for everyone
+- **Deploy said "deployed" but no dashboard appeared in the sidebar.** Deploy now reads back from Home Assistant whether
+  the dashboard is really listed and shows ✕ with what to do when it is not. On an existing dashboard the sidebar
+  flag is switched off and on again, which brings back an entry some HA releases lose.
+- New **Default dashboard for everyone** switch (Design tab, off by default): makes this dashboard the first page on
+  every phone and tablet (HA's system default; users who chose their own default keep it).
+- Big **Open dashboard** button after deploy, and a note that the dashboard is separate from *Overview*.
+- The card file URL carries a version made from its content, so phones and tablets never keep an old copy cached.
+- Warns when *Admins only* is on (other users do not see the dashboard).
+
 ## 3.20.1 - "General" in Arabic
 - The room for devices without an area is called **عام** in Arabic (was always "General"), the same word as on the
   AJ wall panels.
