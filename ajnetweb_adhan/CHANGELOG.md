@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb Prayer & Adhan
 
+## 1.4.5 - Version Bumped
+- Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
+
 ## 1.4.4 - Version Bumped
 - Version bump; rebuilt UI bundle.
 

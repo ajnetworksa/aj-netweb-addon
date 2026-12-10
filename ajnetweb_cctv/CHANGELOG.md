@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb CCTV & NVR Studio
 
+## 1.5.5 - Version Bumped
+- Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
+
 ## 1.5.4 - Version Bumped
 - Version bump; rebuilt UI bundle.
 

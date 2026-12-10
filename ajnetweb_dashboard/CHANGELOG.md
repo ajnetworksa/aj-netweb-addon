@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.22.2 - Version Bumped
+- Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
+
 ## 3.22.1 - Version Bumped
 - Version bump; rebuilt the card suite (3.22.1).
 
