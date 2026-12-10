@@ -2446,3 +2446,52 @@ html.ajn-look .discover-banner { background: linear-gradient(135deg, var(--accen
 @media (max-width: 520px) {
   #manualStationModal .form-grid-2 { grid-template-columns: 1fr; }
 }
+
+/* ================================================================== Kit bridge (UI rules, ajnetweb-ui/docs/07)
+ * The page is moving to the shared kit (ajn-ui.css). Until each tab's markup uses kit classes, these rules make the
+ * older parts look and behave like the kit: same header, tabs, cards, buttons, badges and fields as every page. */
+.app-header.ajn-header {
+  position: static; box-shadow: none; backdrop-filter: none; background: transparent; border: 0;
+  padding: 16px 16px 8px; max-width: 1280px; width: 100%; margin: 0 auto; box-sizing: border-box;
+}
+.ajn-header h1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; letter-spacing: 0; }
+nav.ajn-tabs { max-width: 1280px; width: calc(100% - 32px); margin: 0 auto 4px; box-sizing: border-box; }
+.nav-btn.ajn-tab { padding: 0 14px; font-weight: 500; font-size: 14px; }
+.nav-btn.ajn-tab.active { background: var(--ajn-accent-soft); color: var(--ajn-text); box-shadow: none; }
+.mode-toggle-btn.ajn-btn, body.mode-view .mode-toggle-btn.ajn-btn, body.mode-edit .mode-toggle-btn.ajn-btn {
+  background: var(--ajn-surface-2); color: var(--ajn-text); border: 1px solid var(--ajn-border); box-shadow: none;
+}
+body.mode-edit .mode-toggle-btn.ajn-btn { background: var(--ajn-accent-soft); }
+.app-main { max-width: 1280px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+
+/* badges: sentence case, kit colours */
+.badge {
+  text-transform: none; letter-spacing: 0; font-size: 12px; padding: 3px 10px; border-radius: 999px;
+  border: 0 !important; display: inline-flex; align-items: center; gap: 6px;
+}
+.badge.success { color: var(--ajn-ok); background: color-mix(in srgb, var(--ajn-ok) 14%, transparent); }
+.badge.warning { color: var(--ajn-warn); background: color-mix(in srgb, var(--ajn-warn) 14%, transparent); }
+.badge.danger { color: var(--ajn-danger); background: color-mix(in srgb, var(--ajn-danger) 14%, transparent); }
+.badge.neutral { color: var(--ajn-text-2); background: var(--ajn-hover); }
+
+/* buttons */
+.primary-btn, .secondary-btn, .btn-micro {
+  min-height: 40px; border-radius: var(--ajn-radius-sm); font: 600 14px var(--ajn-font);
+  box-shadow: none !important; animation: none !important; text-transform: none; letter-spacing: 0;
+}
+.primary-btn { background: var(--ajn-accent); color: var(--ajn-on-accent); border: 1px solid transparent; }
+.secondary-btn, .btn-micro { background: var(--ajn-surface-2); color: var(--ajn-text); border: 1px solid var(--ajn-border); }
+.btn-micro { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.pulse-glow { animation: none !important; box-shadow: none !important; }
+
+/* fields */
+.form-row label { font-size: 13px; font-weight: 600; color: var(--ajn-text-2); text-transform: none; letter-spacing: 0; }
+.form-row input, .form-row select, .form-row textarea {
+  min-height: var(--ajn-tap); border-radius: var(--ajn-radius-sm); background: var(--ajn-bg);
+  border: 1px solid var(--ajn-border); color: var(--ajn-text); font: 14px var(--ajn-font);
+}
+.settings-section-title { font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--ajn-text-2); }
+.hint { color: var(--ajn-text-2); font-size: 13px; }
+.identity-badge-icon:empty, .broadcast-icon:empty, .hardware-icon:empty, .notice-icon:empty, .audio-icon:empty { display: none; }
+.identity-title, .mini-activity-section h4, .switcher-label, .feed-title { text-transform: none; letter-spacing: 0; }
+.ajn-field > .ajn-btn { align-self: flex-start; }

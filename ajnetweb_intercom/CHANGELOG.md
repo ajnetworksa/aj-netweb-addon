@@ -13,6 +13,17 @@
 - **Fixed: "Punch on outdoor reader".** It used the first station instead of the selected one, and an ISAPI call
   many models do not have. It now asks the selected Hikvision station to read one card (ISAPI CaptureCardInfo, the
   older card issuing mode as fallback) and fills in the number. Other brands get a clear message.
+- **Security: removed a password from the page code.** The "copy RTSP" button had a fixed fallback login written into
+  the page (and copied a station's address with its login to the clipboard). The button is gone; station passwords
+  never reach the browser.
+- **Simpler, cleaner page** (first page on the shared AJ Netweb UI kit, `ajn-ui.css`):
+  - header: name, one status line, sound / notifications / **Manage** (was "View Mode / Editor Mode"); the colour
+    picker is gone – colours follow the dashboard appearance;
+  - tabs: **Live, Visitors, Passes, Rooms, Scanner, Settings**;
+  - **Passes**: one form (guest, door, valid for, PIN, card with **Read card at the door**) and the list of passes,
+    each showing whether it is on the door station;
+  - plain words everywhere (Open, Listen, Talk, Announce…), no emoji, no invented example devices or status lines
+    (the Rooms tab lists the indoor screens you added); messages instead of browser pop-ups.
 ## 1.10.4 - Scanner knows access control and all Hikvision door stations
 - The Scanner recognises every Hikvision intercom family by its model (DS-KV… door stations such as DS-KV9503-WBE1,
   DS-KD…, DS-KB… doorbells, DS-KH… indoor displays), Hikvision access control terminals (DS-K1T…, DS-K1A…) and

@@ -38,6 +38,12 @@ Versions at the time of writing:
   + alert-stream card event; non-Hikvision → clear 400 message.
 - Tests: `tests/test_intercom_station_fixes.py`.
 
+- UI: shared kit `ajnetweb-ui/src/look/ajn-ui.css` + `ajn-ui.js` (toast/confirm), rules
+  `ajnetweb-ui/docs/07-ui-rules.md`, golden rule 13, copies via `tools/sync_ui_kit.py`, `tests/test_ui_kit.py`. Intercom is
+  the first page on it (header, tabs, Passes, Rooms list, wording, no alert()); other pages follow.
+- Security: removed a hard-coded fallback login from `www/app.js` (copy-RTSP button, since v1.3.8) – the owner must
+  change that password on the devices that use it (it is in the public git history).
+
 **Open:** test on the lab Pi (talk to the KV9503, card read on KV/KD and a DS-K1T); the vendor smart station.
 
 ---
