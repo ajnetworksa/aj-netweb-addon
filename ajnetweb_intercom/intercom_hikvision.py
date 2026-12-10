@@ -229,6 +229,22 @@ class HikvisionIntercomClient:
             log.error("Failed to set issueCards mode to %s: %s", val, e)
         return False
 
+    def capture_card(self, timeout: float = 20) -> str | None:
+        """Wait for a card on the station's reader and return its number (ISAPI CaptureCardInfo).
+        Supported by access terminals (DS-K1T…) and most villa door stations with a card reader."""
+        try:
+            resp = self._request("GET", "/ISAPI/AccessControl/CaptureCardInfo?format=json", timeout=timeout)
+            if resp.status_code == 200:
+                card = ((resp.json() or {}).get("CardInfo") or {}).get("cardNo")
+                return (str(card).strip() or None) if card else None
+            if resp.status_code in (403, 404, 501):
+                raise NotImplementedError(f"HTTP {resp.status_code}")
+        except NotImplementedError:
+            raise
+        except Exception as e:  # timeout = nobody presented a card yet
+            log.debug("CaptureCardInfo: %s", e)
+        return None
+
     def get_issue_cards_mode(self) -> bool:
         """Query if door station is currently in card issuing / learning mode."""
         try:

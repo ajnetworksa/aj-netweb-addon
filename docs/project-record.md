@@ -13,11 +13,32 @@ Versions at the time of writing:
 |---|---|
 | Dashboard Suite + UI kit | 3.20.1 |
 | Prayer & Adhan | 1.4.3 |
-| Intercom & Door Station | 1.10.4 |
+| Intercom & Door Station | 1.11.0 |
 | CCTV & NVR Studio | 1.5.3 |
 | Room & Guest Pass Studio | 1.5.1 |
 | Remote Access | 1.5.1 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Intercom 1.11.0 – talk-back, brand detection, card reading
+
+**Asked for:** talk gave "WebRTC negotiation error (503) … needs go2rtc"; a Hikvision DS-KV9503 showed "DAHUA VTO";
+"Punch on outdoor reader" did nothing.
+
+**Found / done:**
+- HA's built-in go2rtc now listens on a Unix socket inside the HA container with a password (API port 11984 only with
+  `debug_ui`) – add-ons cannot reach it. The add-on ships go2rtc 1.9.15 (pinned, SHA-256 checked in the Dockerfile),
+  started and restarted by `server.py`: API 127.0.0.1:11985 + random basic-auth password, RTSP/SRTP/RTMP servers off
+  (SRTP's default 8443 would clash with local HTTPS), WebRTC :18556, ICE = STUN + Remote Access TURN
+  (`ajnetweb/web_rtc.yaml`). Fallback: go2rtc add-on on :1984.
+- Auto brand detection accepted any station as Dahua (the Dahua client fills placeholder names). Dahua now needs a real
+  serial; DS-K… / Hikvision names stay Hikvision; `/api/status` gets `login_ok`, header shows "login failed".
+- Card read: selected station, ISAPI `GET /ISAPI/AccessControl/CaptureCardInfo?format=json`, fallback to `issueCards`
+  + alert-stream card event; non-Hikvision → clear 400 message.
+- Tests: `tests/test_intercom_station_fixes.py`.
+
+**Open:** test on the lab Pi (talk to the KV9503, card read on KV/KD and a DS-K1T); the vendor smart station.
 
 ---
 

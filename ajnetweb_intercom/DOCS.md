@@ -219,6 +219,20 @@ Panels never receive station addresses, passwords, RTSP links or card numbers.
 The token travels like the panel's normal Home Assistant traffic (plain HTTP on the LAN unless HA uses HTTPS), so
 treat the villa Wi-Fi as trusted or put panels on their own VLAN.
 
+## Live view and talk-back (go2rtc)
+
+The add-on runs its own **go2rtc** for live video and two-way audio (Home Assistant's built-in go2rtc cannot be used
+by add-ons any more). Nothing to set up:
+- its API answers only inside this Home Assistant, with a new random password at every start;
+- video and audio go over port **18556** (TCP and UDP) on the Home Assistant machine – keep it free;
+- with AJ Netweb Remote Access it uses the AJ Netweb relay, so talking also works on mobile data.
+
+| Message | What to do |
+|---|---|
+| *The live view service (go2rtc) is starting or stopped* | wait a few seconds; if it stays, restart the add-on and look for `go2rtc` lines in its log |
+| Header shows *login failed* | the station refused the username/password: fix them under Settings → the station |
+| *Reading a card on the station works with Hikvision…* | that brand cannot read a card for us: type the card number |
+
 ## Talking from a phone or computer needs https
 
 Browsers only give a page the microphone when it is opened over **https** (or on the same machine). Opened as

@@ -1,5 +1,18 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.11.0 - Talk-back works again, right brand, card reading
+- **Fixed: live audio and talk-back** ("WebRTC negotiation error (503) … needs go2rtc"). Home Assistant's built-in
+  go2rtc no longer offers its API to add-ons (since its 2026 security update), so the add-on now brings its own
+  go2rtc 1.9.15: API only inside this Home Assistant (127.0.0.1, random password at every start), media on port
+  **18556**. With AJ Netweb Remote Access it also uses the AJ Netweb relay, so talk-back works on mobile data.
+  The go2rtc add-on (port 1984) still works as a fallback.
+- **Fixed: a Hikvision station shown as "Dahua VTO".** When the Hikvision login failed (e.g. wrong password), the
+  automatic brand check wrongly accepted the station as a Dahua. A Dahua now has to answer with its serial number,
+  and DS-K… / Hikvision models stay Hikvision. The header now says **"login failed – check the username and
+  password"** instead of "Online" when the station does not accept the login.
+- **Fixed: "Punch on outdoor reader".** It used the first station instead of the selected one, and an ISAPI call
+  many models do not have. It now asks the selected Hikvision station to read one card (ISAPI CaptureCardInfo, the
+  older card issuing mode as fallback) and fills in the number. Other brands get a clear message.
 ## 1.10.4 - Scanner knows access control and all Hikvision door stations
 - The Scanner recognises every Hikvision intercom family by its model (DS-KV… door stations such as DS-KV9503-WBE1,
   DS-KD…, DS-KB… doorbells, DS-KH… indoor displays), Hikvision access control terminals (DS-K1T…, DS-K1A…) and

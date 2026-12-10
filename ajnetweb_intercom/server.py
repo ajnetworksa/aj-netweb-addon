@@ -86,6 +86,38 @@ _active_intercom_calls = {}  # call_id -> dict(call_id, from_id, from_name, to_i
 _card_enroll_active = False
 
 
+def _card_capture_worker(client, seconds: int = 60):
+    """Read one card on a Hikvision station: CaptureCardInfo (preferred), else the older issue-cards mode where the
+    number arrives as a card event from the station's alert stream."""
+    global _card_enroll_active
+    end = time.time() + seconds
+    card, legacy = None, False
+    try:
+        while time.time() < end and _card_enroll_active and not card:
+            try:
+                card = client.capture_card(timeout=min(20, max(3, end - time.time())))
+            except NotImplementedError:
+                legacy = True
+                log.info("Station has no CaptureCardInfo - using its card issuing mode")
+                if hasattr(client, "set_issue_cards_mode"):
+                    client.set_issue_cards_mode(True)
+                while time.time() < end and _card_enroll_active:
+                    time.sleep(1)                   # the card arrives as a "card_swiped" alert event
+                break
+    finally:
+        if legacy and hasattr(client, "set_issue_cards_mode"):
+            try:
+                client.set_issue_cards_mode(False)
+            except Exception:
+                pass
+        with _state_lock:
+            _card_enroll_active = False
+    if card:
+        log.info("Card read on the door station")
+        broadcast_sse({"event": "card_swiped", "card_no": card, "source": "enroll"})
+    broadcast_sse({"event": "card_enroll_stopped"})
+
+
 def _auto_stop_card_enroll(client):
     global _card_enroll_active
     time.sleep(60)
@@ -459,21 +491,116 @@ def publish_snapshot(img: bytes, prefix: str = "ring") -> str:
 
 
 # ------------------------------------------------------------------ go2rtc (live view + talk)
-GO2RTC_PORTS = (1984, 11984)
+# Home Assistant's built-in go2rtc no longer has an HTTP API for add-ons (since 2026: Unix socket inside the HA
+# container + password; port 11984 only with debug_ui). So this add-on runs its own pinned go2rtc
+# (/usr/local/bin/go2rtc, see Dockerfile): API on 127.0.0.1 only, with a random password per start; WebRTC media on
+# GO2RTC_WEBRTC_PORT. A separately installed go2rtc add-on (:1984) is only a fallback.
+GO2RTC_BIN = "/usr/local/bin/go2rtc"
+GO2RTC_API_PORT = 11985
+GO2RTC_WEBRTC_PORT = 18556
+GO2RTC_CONFIG = "/tmp/ajn-go2rtc.yaml"
+GO2RTC_FALLBACK_PORTS = (1984, 11984)
+_go2rtc = {"proc": None, "user": "ajn", "password": secrets.token_urlsafe(24), "started": False}
 
 
-def go2rtc_base() -> str:
-    import urllib.request
-    for port in GO2RTC_PORTS:
+def relay_ice_servers() -> list:
+    """STUN/TURN servers of AJ Netweb Remote Access (<config>/ajnetweb/web_rtc.yaml), so talk works on mobile data."""
+    path = os.path.join(HA_CONFIG_DIR, "ajnetweb", "web_rtc.yaml")
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return []
+    servers = []
+    for block in re.split(r"^\s*-\s*url:\s*$", text, flags=re.M)[1:]:
+        urls = re.findall(r'^\s*-\s*"((?:stun|turns?):[^"\s]+)"\s*$', block, flags=re.M)
+        if not urls:
+            continue
+        entry = {"urls": urls}
+        for key in ("username", "credential"):
+            m = re.search(rf'^\s*{key}:\s*"([^"\n]*)"', block, flags=re.M)
+            if m:
+                entry[key] = m.group(1)
+        servers.append(entry)
+    return servers
+
+
+def _yaml_str(v: str) -> str:
+    return json.dumps(str(v))          # JSON strings are valid YAML scalars
+
+
+def go2rtc_config_text() -> str:
+    ice = [{"urls": ["stun:stun.l.google.com:19302"]}] + relay_ice_servers()
+    lines = [
+        "# Written by AJ Netweb Intercom at every start - do not edit",
+        "api:",
+        f'  listen: "127.0.0.1:{GO2RTC_API_PORT}"',
+        f"  username: {_yaml_str(_go2rtc['user'])}",
+        f"  password: {_yaml_str(_go2rtc['password'])}",
+        "rtsp:", '  listen: ""',
+        "srtp:", '  listen: ""',          # default :8443 would collide with local HTTPS (Remote Access)
+        "rtmp:", '  listen: ""',
+        "webrtc:", f'  listen: ":{GO2RTC_WEBRTC_PORT}"', "  ice_servers:",
+    ]
+    for srv in ice:
+        lines.append("    - urls: [" + ", ".join(_yaml_str(u) for u in srv["urls"]) + "]")
+        for key in ("username", "credential"):
+            if srv.get(key):
+                lines.append(f"      {key}: {_yaml_str(srv[key])}")
+    lines += ["log:", "  level: warn", ""]
+    return "\n".join(lines)
+
+
+def go2rtc_supervisor() -> None:
+    """Run the add-on's own go2rtc and restart it if it stops."""
+    import subprocess
+    if not os.path.exists(GO2RTC_BIN):
+        log.warning("go2rtc is not in this image - live view and talk need the go2rtc add-on (port 1984)")
+        return
+    delay = 5
+    while True:
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api", timeout=1.5):
-                return f"http://127.0.0.1:{port}"
+            fd = os.open(GO2RTC_CONFIG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(go2rtc_config_text())
+            started = time.time()
+            proc = subprocess.Popen([GO2RTC_BIN, "-config", GO2RTC_CONFIG],
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            _go2rtc["proc"] = proc
+            log.info("go2rtc started for live view and talk (WebRTC port %s)", GO2RTC_WEBRTC_PORT)
+            for line in proc.stdout:        # warnings and errors only (log level warn)
+                line = line.strip()
+                if line:
+                    log.info("go2rtc: %s", line[:300])
+            code = proc.wait()
+            log.warning("go2rtc stopped (exit %s), restarting", code)
+            delay = 5 if time.time() - started > 120 else min(delay * 2, 120)
+        except Exception as e:  # noqa: BLE001 - keep trying, the rest of the add-on works without it
+            log.error("go2rtc could not start: %s", e)
+        time.sleep(delay)
+
+
+def _go2rtc_auth() -> dict:
+    import base64
+    tok = base64.b64encode(f"{_go2rtc['user']}:{_go2rtc['password']}".encode()).decode()
+    return {"Authorization": f"Basic {tok}"}
+
+
+def go2rtc_base():
+    """(base URL, auth headers) of a reachable go2rtc API, or None."""
+    import urllib.request
+    candidates = [(GO2RTC_API_PORT, _go2rtc_auth())] + [(p, {}) for p in GO2RTC_FALLBACK_PORTS]
+    for port, headers in candidates:
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/api", headers=headers)
+            with urllib.request.urlopen(req, timeout=1.5):
+                return f"http://127.0.0.1:{port}", headers
         except Exception:
             continue
     return None
 
 
-def ensure_go2rtc_stream(base: str, dev: dict, client, brand: str) -> str:
+def ensure_go2rtc_stream(base, dev: dict, client, brand: str) -> str:
     """Register (or refresh) a go2rtc stream for a door station; returns its name."""
     import urllib.request
     name = "ajn_" + "".join(ch if ch.isalnum() else "_" for ch in (dev.get("id") or "door"))
@@ -485,8 +612,9 @@ def ensure_go2rtc_stream(base: str, dev: dict, client, brand: str) -> str:
         u = urllib.parse.quote(dev.get("username", "admin"), safe="")
         pw = urllib.parse.quote(dev.get("password", ""), safe="")
         sources.append(f"isapi://{u}:{pw}@{dev.get('host')}:{int(dev.get('http_port', 80) or 80)}/")
+    url, headers = base
     q = urllib.parse.urlencode([("name", name)] + [("src", src) for src in sources])
-    req = urllib.request.Request(f"{base}/api/streams?{q}", method="PUT")
+    req = urllib.request.Request(f"{url}/api/streams?{q}", method="PUT", headers=headers)
     with urllib.request.urlopen(req, timeout=5):
         pass
     return name
@@ -499,11 +627,15 @@ def go2rtc_answer(station_id: str, offer_sdp: bytes):
     base = go2rtc_base()
     if not client or not base:
         return 503, "application/json", json.dumps({
-            "ok": False, "error": "Live view needs a connected door station and go2rtc "
-            "(built into Home Assistant 2024.11+, or the go2rtc add-on)."}).encode()
+            "ok": False, "error": ("The door station is not connected - check its address and login in Settings."
+                                   if not client else
+                                   "The live view service (go2rtc) is starting or stopped - try again in a moment; "
+                                   "if it stays, restart the Intercom add-on and send its log.")}).encode()
     try:
         stream = ensure_go2rtc_stream(base, dev, client, brand)
-        req = urllib.request.Request(f"{base}/api/webrtc?src={urllib.parse.quote(stream)}", data=offer_sdp)
+        url, headers = base
+        req = urllib.request.Request(f"{url}/api/webrtc?src={urllib.parse.quote(stream)}", data=offer_sdp,
+                                     headers=headers)
         req.add_header("Content-Type", "application/sdp")
         with urllib.request.urlopen(req, timeout=10) as resp:
             return 200, "application/sdp", resp.read()
@@ -589,11 +721,16 @@ def _connect_door_station(dev: dict):
         except Exception:
             pass
 
-        if not client:
+        # A Hikvision model name (DS-…) or a scanner brand wins over guessing: the Hikvision check above
+        # also fails when only the password is wrong, and must not turn the station into a "Dahua".
+        hint = f"{dev.get('model', '')} {dev.get('name', '')}".upper()
+        looks_hik = "HIKVISION" in hint or bool(re.search(r"\bDS-?K", hint))
+        if not client and not looks_hik:
             try:
                 dh = DahuaIntercomClient(host, http_port, rtsp_port, user, pwd, timeout=3)
                 info = dh.get_device_info()
-                if info.get("model") != "Unknown" or info.get("serial") != "Unknown":
+                # the Dahua client fills in placeholder names; only a real serial number proves it is a Dahua
+                if info.get("serial") not in (None, "", "Unknown"):
                     client = dh
                     detected_brand = "dahua"
             except Exception:
@@ -1704,6 +1841,8 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                 "door_1_name": active_dev.get("door_1_name", "Main Gate"),
                 "door_2_name": active_dev.get("door_2_name", "Pedestrian Door"),
                 "device_info": info,
+                # a real serial number = the station answered our login (placeholders mean it did not)
+                "login_ok": brand == "generic" or (info.get("serial") not in (None, "", "Unknown")),
                 "call_status": call_st.get("status", "idle"),
                 "door_stations": [
                     {
@@ -2295,30 +2434,22 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
         # ---------------------------------------------------------------- Hardware Card & Biometric Enrollment
         if path == "/api/credentials/card/enroll/start":
             global _card_enroll_active
-            with _state_lock:
-                client = _active_client
-                brand = _client_brand
+            client, brand, _dev = resolve_door_station(payload.get("station_id") or None)
             if not client:
-                self._send_json({"ok": False, "error": "Door Station not connected"}, status=503)
+                self._send_json({"ok": False, "error": "Door station not connected"}, status=503)
                 return
-
-            ok = False
-            if brand == "hikvision" and hasattr(client, "set_issue_cards_mode"):
-                ok = client.set_issue_cards_mode(True)
-            else:
-                ok = True
-
+            if brand != "hikvision" or not hasattr(client, "capture_card"):
+                self._send_json({"ok": False, "error": "Reading a card on the station works with Hikvision "
+                                 "door stations and access terminals. Type the card number instead."}, status=400)
+                return
             with _state_lock:
+                busy = _card_enroll_active
                 _card_enroll_active = True
-
-            threading.Thread(target=_auto_stop_card_enroll, args=(client,), daemon=True).start()
+            if not busy:
+                threading.Thread(target=_card_capture_worker, args=(client,), daemon=True, name="card-capture").start()
             broadcast_sse({"event": "card_enroll_started", "duration_sec": 60})
-            self._send_json({
-                "ok": True,
-                "hardware_activated": ok,
-                "duration_sec": 60,
-                "message": "Outdoor station card reader activated in ENROLLMENT MODE! Please punch/swipe card on outdoor station now.",
-            })
+            self._send_json({"ok": True, "hardware_activated": True, "duration_sec": 60,
+                             "message": "Hold the card in front of the door station's reader now (60 s)."})
             return
 
         if path == "/api/credentials/card/enroll/stop":
@@ -2575,6 +2706,7 @@ def main():
     start_ha_action_listener()
     start_credential_pruner()
     threading.Thread(target=doorbell_startup, daemon=True, name="doorbell-setup").start()
+    threading.Thread(target=go2rtc_supervisor, daemon=True, name="go2rtc").start()
 
     # Ingress always connects to this exact port, so falling back to another port would only
     # hide the problem. Fail loudly instead (another host-network add-on is using it).

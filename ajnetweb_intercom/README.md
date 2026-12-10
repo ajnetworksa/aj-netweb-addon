@@ -15,7 +15,7 @@ Professional all-in-one Video Intercom, Door Station, and Access Terminal Studio
 - **⚡ Dual Door & Gate Release**: Momentary electric strike pulse for Door 1 (Main Gate) and Door 2 (Pedestrian Door).
 - **📱 Dynamic Mobile Push Notifications**: Zero-YAML notifications modeled after Hik-Connect and DMSS. Discovers all active mobile companion apps, sends critical alerts, and attaches live visitor photos with lock-screen unlock buttons.
 - **🔍 Built-in Scanner**: Auto-discovers IP intercoms, indoor stations, and NVRs on your local network.
-- **🎙️ Two-way audio**: talk to the door station through go2rtc (built into Home Assistant), and room-to-room calls between displays. Browsers need **https** for the microphone: use the secure home address from AJ Netweb Remote Access 1.5.0+ (the page offers it when opened over http).
+- **🎙️ Two-way audio** (own go2rtc built in since 1.11.0, port 18556): talk to the door station through go2rtc (built into Home Assistant), and room-to-room calls between displays. Browsers need **https** for the microphone: use the secure home address from AJ Netweb Remote Access 1.5.0+ (the page offers it when opened over http).
 - **Customizable Cyber Themes**: 5 curated themes, custom hex accent color picker, and pure OLED black mode.
 
 ## Configuration

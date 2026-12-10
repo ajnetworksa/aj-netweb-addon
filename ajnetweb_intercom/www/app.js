@@ -566,12 +566,15 @@
       if (el.labelDoor2) el.labelDoor2.textContent = state.door2Name;
       if (el.btnQuickUnlock) el.btnQuickUnlock.innerHTML = `🔓 Unlock ${state.door1Name}`;
 
-      const brandTitle = data.brand === "hikvision" ? "Hikvision ISAPI" : data.brand === "dahua" ? "Dahua VTO" : "Intercom Online";
-      el.intercomBrandBadge.textContent = brandTitle;
-      el.intercomBrandBadge.className = "badge success";
+      const brandTitle = { hikvision: "Hikvision", dahua: "Dahua", generic: "Other brand" }[data.brand] || "Door station";
+      const loginOk = data.login_ok !== false;
+      el.intercomBrandBadge.textContent = loginOk ? brandTitle : `${brandTitle} · login failed`;
+      el.intercomBrandBadge.className = loginOk ? "badge success" : "badge warning";
 
-      const devName = data.device_info?.device_name || data.device_info?.model || (hasDoorStations ? state.doorStations[0].name : "Door Station");
-      el.intercomSubTitle.textContent = `${devName} · ${data.host || (hasDoorStations ? state.doorStations[0].host : "")} · Online`;
+      const devName = data.active_station_name || data.device_info?.model || "Door station";
+      el.intercomSubTitle.textContent = loginOk
+        ? `${devName} · ${data.host || ""} · Online`
+        : `${devName} · ${data.host || ""} · Check the station's username and password in Settings`;
 
       updateCallStatus(data.call_status);
     } catch (e) {
@@ -1129,11 +1132,11 @@
       }
     } else if (ev.event === "card_enroll_started") {
       if (el.hardwareReaderStatus) {
-        el.hardwareReaderStatus.textContent = "Outdoor RFID Reader Learning Mode Active (60s)... Swipe Now!";
+        el.hardwareReaderStatus.textContent = "Hold the card in front of the door station's reader…";
       }
     } else if (ev.event === "card_enroll_stopped") {
       if (el.hardwareReaderStatus) {
-        el.hardwareReaderStatus.textContent = "Outdoor RFID Reader Ready • DS-KV8113 Mifare 13.56MHz Active";
+        el.hardwareReaderStatus.textContent = "Card reader ready";
       }
     } else if (ev.event === "incoming_call") {
       addActivityItem("ring", `Hardware Call to Indoor Monitor (${ev.target || "Indoor Unit"})`);
@@ -1563,11 +1566,15 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ station_id: state.activeDoorStationId || undefined }),
       });
-      if (res.ok) {
-        addActivityItem("card", "Outdoor station card reader set to enrollment mode (60s).");
+      if (res.ok && res.data && res.data.ok !== false) {
+        addActivityItem("card", "Waiting for a card on the door station's reader (60 s).");
+      } else {
+        stopCardEnrollment(false);
+        alert((res.data && res.data.error) || "The door station could not start reading cards.");
       }
     } catch (e) {
-      console.error("Start card enrollment error:", e);
+      stopCardEnrollment(false);
+      alert("The door station could not start reading cards.");
     }
   }
 
