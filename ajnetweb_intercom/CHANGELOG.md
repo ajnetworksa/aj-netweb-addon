@@ -1,5 +1,42 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.12.0 - Smart stations (SIP face terminals) with a Secure button
+- New brand **Smart station** (face terminals with SIP and no RTSP, vendor software H26B…7551000), found by
+  auto-detect too. Live picture, talk, ring and door work through the add-on; any number of stations.
+- **Secure** button per station: random SIP password per station (kept in the add-on only), the station's Home
+  Assistant service registers to the add-on (TCP 5070) and to your MQTT broker, the old SIP client on port 5060
+  (video and audio for anyone, no password) and the built-in phone server are switched off, then the add-on checks
+  that 5060/15060 no longer answer and warns about the vendor port 8189. Lock and doorbell entities are found
+  automatically.
+- go2rtc's RTSP listener is on 127.0.0.1:18554 (local only) for the smart-station calls.
+- New ports: TCP 5070 (SIP from door stations), UDP 41000–41099 (call media). Documentation: network rules for
+  door stations and troubleshooting.
+- **Needs an on-site test** on the first station (the station was offline while this was built).
+
+## 1.11.0 - Talk-back works again, right brand, card reading
+- **Fixed: live audio and talk-back** ("WebRTC negotiation error (503) … needs go2rtc"). Home Assistant's built-in
+  go2rtc no longer offers its API to add-ons (since its 2026 security update), so the add-on now brings its own
+  go2rtc 1.9.15: API only inside this Home Assistant (127.0.0.1, random password at every start), media on port
+  **18556**. With AJ Netweb Remote Access it also uses the AJ Netweb relay, so talk-back works on mobile data.
+  The go2rtc add-on (port 1984) still works as a fallback.
+- **Fixed: a Hikvision station shown as "Dahua VTO".** When the Hikvision login failed (e.g. wrong password), the
+  automatic brand check wrongly accepted the station as a Dahua. A Dahua now has to answer with its serial number,
+  and DS-K… / Hikvision models stay Hikvision. The header now says **"login failed – check the username and
+  password"** instead of "Online" when the station does not accept the login.
+- **Fixed: "Punch on outdoor reader".** It used the first station instead of the selected one, and an ISAPI call
+  many models do not have. It now asks the selected Hikvision station to read one card (ISAPI CaptureCardInfo, the
+  older card issuing mode as fallback) and fills in the number. Other brands get a clear message.
+- **Security: removed a password from the page code.** The "copy RTSP" button had a fixed fallback login written into
+  the page (and copied a station's address with its login to the clipboard). The button is gone; station passwords
+  never reach the browser.
+- **Simpler, cleaner page** (first page on the shared AJ Netweb UI kit, `ajn-ui.css`):
+  - header: name, one status line, sound / notifications / **Manage** (was "View Mode / Editor Mode"); the colour
+    picker is gone – colours follow the dashboard appearance;
+  - tabs: **Live, Visitors, Passes, Rooms, Scanner, Settings**;
+  - **Passes**: one form (guest, door, valid for, PIN, card with **Read card at the door**) and the list of passes,
+    each showing whether it is on the door station;
+  - plain words everywhere (Open, Listen, Talk, Announce…), no emoji, no invented example devices or status lines
+    (the Rooms tab lists the indoor screens you added); messages instead of browser pop-ups.
 ## 1.10.4 - Scanner knows access control and all Hikvision door stations
 - The Scanner recognises every Hikvision intercom family by its model (DS-KV… door stations such as DS-KV9503-WBE1,
   DS-KD…, DS-KB… doorbells, DS-KH… indoor displays), Hikvision access control terminals (DS-K1T…, DS-K1A…) and

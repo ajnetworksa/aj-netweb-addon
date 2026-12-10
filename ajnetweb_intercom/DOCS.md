@@ -17,105 +17,36 @@
 
 3. **Door Release & Chime**:
    - Open **Door Station** from the Home Assistant sidebar.
-   - Click **UNLOCK** to trigger your electric gate or door strike.
-   - When a visitor presses the doorbell, your browser will chime, show an incoming call banner, and save a photo in the Visitor Gallery.
+   - Press **Open** next to a door to open it for a few seconds.
+   - When a visitor rings, the page chimes, shows the call and keeps a photo under **Visitors**.
 
 ---
 
-## View Mode vs. Editor Mode (Kiosk & Wall Panel Safety)
+## Tabs and the Manage button
 
-To ensure household members, guests, or wall-mount touch panels cannot accidentally alter device configurations, delete stations, or modify access passes, the interface features a dual-mode engine:
+| Tab | What it is for | Shown |
+|---|---|---|
+| **Live** | picture, Listen, Talk, open the doors, recent activity | always |
+| **Visitors** | photos of everyone who rang | always |
+| **Passes** | guest PINs, cards and QR codes on the door station | after **Manage** |
+| **Rooms** | calls and announcements between the screens in the house | always |
+| **Scanner** | finds door stations, indoor screens and access terminals on the network (by model: DS-KV/KD/KB, DS-KH, DS-K1T/K1A, DS-K2, Dahua VTO/VTH/ASI/ASC) | after **Manage** |
+| **Settings** | door stations, indoor screens, door names, what happens when someone rings | after **Manage** |
 
-### 🔒 View Mode (Default / Operator / Kiosk)
-- **Visible Elements**:
-  - Live Video Stream & Fast Snapshot monitor.
-  - Momentary Door & Gate Release buttons (Main Gate & Pedestrian Door).
-  - High-resolution Visitor Snapshot Gallery.
-  - Inter-room display communication.
-  - Multi-station switcher pills (view feeds across multiple door stations).
-- **Hidden / Restricted Elements**:
-  - Scanner tab (finds Hikvision, Dahua and ONVIF devices). It tells door stations (DS-KV/KD, VTO), doorbells (DS-KB),
-    indoor displays (DS-KH, VTH), access control terminals (DS-K1T/K1A, ASI) and controllers (DS-K2, ASC) apart from
-    cameras by their model; access terminals and controllers are added like a door station (door open).
-  - Access Passes & QR Code / PIN provisioning tab.
-  - Hardware Settings, Device Adoption, Manual Station Add/Edit/Delete buttons.
-  - RFID reader enrollment triggers.
-
-### ✏️ Editor Mode (Administrator)
-- Clicking the **Mode Toggle** in the top header switches instantly to **Editor Mode**.
-- Unlocks full access to:
-  - Network discovery and one-click station adoption.
-  - Adding, editing, and deleting door stations and indoor touch displays.
-  - Issuing temporary or permanent MinMoe QR codes and keypad PIN passes.
-  - Hardware RFID learning mode and outdoor reader activation.
-  - Mobile push notification engine settings.
-
-Mode preferences are persisted in your browser's local storage.
+**Manage** (top right) shows the set-up tabs; **Done** hides them again – useful on a wall tablet or a family phone.
+Colours follow the dashboard appearance (⋯ → Appearance on the dashboard).
 
 ---
 
-## Two-Way Audio Architecture & Future-Proofing Analysis
+## Reading a card at the door
 
-### The Challenge of In-Browser Two-Way Audio
-Commercial video doorbells from **Hikvision** (DS-KV8113, DS-KD8003, MinMoe access terminals) and **Dahua** (VTO2202, VTO2111) do not accept simple browser HTTP POST audio streams or standard browser WebRTC connections directly over plain HTTP.
+For a key fob or card without a printed number:
+1. **Manage** → **Passes**.
+2. Press **Read card at the door**, then hold the card in front of the selected door station's reader (60 s).
+3. The number goes into **Card or QR number**. Fill in the rest and press **Create pass**.
 
-Their speaker and microphone interfaces operate via:
-1. **RTSP Backchannel (RFC 3984 / RFC 7798)**: Audio streamed from client to camera over RTP backchannel (`#backchannel=1`) encoded in **G.711u (PCMU)**, **G.711a (PCMA)**, or **G.722**.
-2. **Hikvision ISAPI TwoWayAudio channel**: `/ISAPI/System/TwoWayAudio/channels/1/openDataChannel`, which requires persistent multipart chunked streaming with proprietary Hikvision audio headers and G.711 transcoding.
-3. **Hikvision Private SDK**: Native C binary protocol over port 8000 (`NET_DVR_StartVoiceCom_MR_V30`).
-
-### Architectural Comparison
-
-| Feature | **AJ Netweb Intercom Studio** | **Advanced Camera Card (go2rtc)** | **hikvision-doorbell (MQTT)** |
-| :--- | :--- | :--- | :--- |
-| **Primary Focus** | Access control, RFID provisioning, door relays, mobile push, multi-device management | Real-time video/audio streaming engine & WebRTC player | Event bridge to Home Assistant via MQTT |
-| **Two-Way Audio** | Inter-display WebRTC & audio listen | Real-time WebRTC microphone to camera RTSP backchannel | SIP PBX or Asterisk bridge required |
-| **Audio Latency** | Sub-250ms (Display to Display) | **Sub-150ms** (Browser to Camera Speaker) | Variable depending on SIP setup |
-| **Door Relays (1 & 2)**| Native 1-click momentary pulse | Requires HA service call scripts | Relies on MQTT switch topics |
-| **RFID / Card Learning** | **Built-in outdoor reader hardware punch learning** | Not available | Not available |
-| **QR / PIN Pass Issuer** | **Direct MinMoe ISAPI memory push** | Not available | Not available |
-| **Device Discovery** | **Built-in Scanner** | Manual RTSP URL configuration | Manual IP entry |
-| **Cloud-Free Push** | **Dynamic iOS & Android Companion App Push** | Standard HA automation needed | Standard HA automation needed |
-
-### Recommended Future-Proof Architecture: The Perfect Pair
-For the ultimate smart home intercom experience, the industry-standard architecture is:
-1. **AJ Netweb Intercom Studio**: Acts as the centralized hardware manager, handling ISAPI access control, electric strike releases, visitor snapshots, zero-cloud mobile alerts, and RFID card enrollment.
-2. **Advanced Camera Card (`go2rtc`)**: Handles the live video stream and WebRTC two-way audio talkback. Because `go2rtc` specializes in media transcoding, it bridges browser audio (Opus) directly into Hikvision/Dahua RTSP backchannels (`rtsp://admin:pass@IP:554/Streaming/Channels/101#backchannel=1`).
-
-#### Recommended `go2rtc.yaml` Configuration for Hikvision Door Station:
-```yaml
-streams:
-  front_doorbell:
-    - rtsp://admin:YourPassword@192.168.1.60:554/Streaming/Channels/101#backchannel=1
-    - ffmpeg:front_doorbell#audio=opus
-```
-
-#### Advanced Camera Card Lovelace Configuration:
-```yaml
-type: custom:advanced-camera-card
-cameras:
-  - camera_entity: camera.door_station
-    live_provider: go2rtc
-    go2rtc:
-      stream: front_doorbell
-    menu:
-      buttons:
-        microphone:
-          mode: momentary
-```
-
----
-
-## Outdoor RFID Reader Learning Mode (Hardware Punch)
-
-When issuing access passes for keycards, fobs, or stickers without visible printed serial numbers:
-1. Switch the add-on to **Editor Mode**.
-2. Open the **Access Passes & QR** tab.
-3. Scroll to **Outdoor Reader Hardware Learning Mode**.
-4. Click **🎴 Activate Outdoor Reader (Punch Card to Enroll)**.
-5. Walk up to the outdoor door station and swipe your card against the reader.
-6. The door station beeps, captures the Mifare 13.56MHz or EM 125kHz UID, and sends it directly to the add-on via ISAPI.
-7. The captured card number is automatically inserted into the guest pass creation form!
+Works with Hikvision door stations and access terminals (ISAPI *CaptureCardInfo*; older stations use their card
+issuing mode). Other brands: type the card number.
 
 ---
 
@@ -197,6 +128,53 @@ RTSP camera works through **Other brand (RTSP + Home Assistant)**:
 If you paste an address with `user:password@` in it, the add-on moves the login into the username/password fields;
 addresses are stored without passwords. Every station rings on its own now (not only the first one).
 
+## Smart stations (face terminals with SIP)
+
+Face-terminal door stations whose web page has a *Home Assistant* menu (vendor software `H26B…7551000`). They have
+no RTSP; video, talk and ring go over SIP through this add-on. Several stations work at the same time.
+
+**Set up**
+
+1. Add the station (Scanner or *+ Add Door Station Manually*), brand **Smart station**, its IP, and its **web login**
+   (change the factory password on the station first).
+2. In Home Assistant create a user for the station's MQTT (Settings → People → Users, *not* an administrator). The
+   **Mosquitto broker** add-on must run; it accepts Home Assistant users.
+3. Press **Secure** next to the station, enter that MQTT login, press **Secure now**. The add-on:
+   - creates a random SIP account for this station (kept in the add-on only, never shown);
+   - switches the station's Home Assistant service on: SIP *server_register* to this add-on (TCP 5070) and MQTT to
+     your broker (door open, door state, doorbell and access events);
+   - turns **off** the station's old SIP client on port 5060 (answers anyone with video and audio, no password) and
+     its built-in phone server (default accounts);
+   - waits until the station has signed in, then **checks** that ports 5060 and 15060 no longer answer a call without
+     a password, and warns when the vendor app port 8189 is open;
+   - finds the lock and doorbell entities the station made in Home Assistant and uses them for *Open door* and ring.
+     Press **Secure** again a minute later if they were not there yet, or pick them in the station's settings.
+4. The station shows **Secured** when it is signed in to the add-on.
+
+**Network (the strongest protection – do it on every site)**
+
+Put door stations in their own network (VLAN / guest network) and allow only:
+
+| From → To | Port | Why |
+|---|---|---|
+| Home Assistant → station | TCP 80 | web API (set-up, snapshots) |
+| station → Home Assistant | TCP 5070 | SIP registration and calls (with password) |
+| station ↔ Home Assistant | UDP 41000–41099 (add-on) / 40000–40031 (station) | live video and talk |
+| station → Home Assistant | TCP 1883 | MQTT (door open, events) |
+
+Block everything else, in particular other devices → station 5060, 15060, 8189, 8089 (UDP), 9527, 15555, and the
+station's internet access. This firmware has **no SIP encryption**: the password stops strangers calling the station,
+it does not hide the picture on a shared network.
+
+| Secure shows | What to do |
+|---|---|
+| ✕ *Sign in to the station – login refused* | wrong web password in the station's settings |
+| ✕ *Station signed in to this add-on – not yet* | the station cannot reach TCP 5070 on Home Assistant: allow it on the router / VLAN |
+| ✕ *Port 5060 / 15060 … still answers* | the firmware keeps it open: block it on the router / VLAN |
+| • *Vendor app port 8189 open* | block it unless the vendor's panel app is used |
+| ✕ *MQTT broker – nothing answers on …:1883* | install / start the Mosquitto broker add-on |
+| Log: *Door station … wrong SIP password from …* | someone (or an old station config) tries to register: press **Secure** again |
+
 ## Wall panels: door calls and room calls (`/api/panel`)
 
 Port 8091 stays closed to the network, **except** `/api/panel/*`, which every request must call with
@@ -218,6 +196,23 @@ Panels never receive station addresses, passwords, RTSP links or card numbers.
 
 The token travels like the panel's normal Home Assistant traffic (plain HTTP on the LAN unless HA uses HTTPS), so
 treat the villa Wi-Fi as trusted or put panels on their own VLAN.
+
+## Live view and talk-back (go2rtc)
+
+Smart stations: go2rtc starts the call through the add-on only while someone watches (local RTSP 127.0.0.1:18554,
+not reachable from the network) and hangs up when the last viewer leaves.
+
+The add-on runs its own **go2rtc** for live video and two-way audio (Home Assistant's built-in go2rtc cannot be used
+by add-ons any more). Nothing to set up:
+- its API answers only inside this Home Assistant, with a new random password at every start;
+- video and audio go over port **18556** (TCP and UDP) on the Home Assistant machine – keep it free;
+- with AJ Netweb Remote Access it uses the AJ Netweb relay, so talking also works on mobile data.
+
+| Message | What to do |
+|---|---|
+| *The live view service (go2rtc) is starting or stopped* | wait a few seconds; if it stays, restart the add-on and look for `go2rtc` lines in its log |
+| Header shows *login failed* | the station refused the username/password: fix them under Settings → the station |
+| *Reading a card on the station works with Hikvision…* | that brand cannot read a card for us: type the card number |
 
 ## Talking from a phone or computer needs https
 

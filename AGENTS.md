@@ -75,6 +75,11 @@ Never write AJ Panel's names: HA frontend user data `aj_panel_*`, labels `aj_*`,
     CHANGELOG entry. When a feature touches another add-on (e.g. Remote Access → Intercom), update that add-on's
     README/DOCS too. Before a release, re-read the README and DOCS of every changed add-on and fix anything that is
     no longer true. Every add-on folder (incl. `alexa_matter_bridge`) has both files (`tests/test_repository.py`).
+13. **One UI for every page.** Add-on pages follow [`ajnetweb-ui/docs/07-ui-rules.md`](ajnetweb-ui/docs/07-ui-rules.md):
+    the shared kit (`ajn-ui.css` / `ajn-ui.js`, copied with `tools/sync_ui_kit.py`), colours only from the dashboard
+    appearance, header + at most 6 short tabs, one primary button per card, plain bilingual words, no emoji icons, no
+    invented example data, no `alert()`, no passwords or addresses with logins in the browser. Screenshot phone and
+    desktop width before you say it is done.
 
 ## Workflow
 

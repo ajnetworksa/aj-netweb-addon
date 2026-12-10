@@ -1,0 +1,224 @@
+/* AJ Netweb UI kit for add-on pages – one look for Dashboard Studio, Door Station, CCTV, Room & Guest Pass,
+ * Prayer & Adhan and Remote Access. Rules: ajnetweb-ui/docs/07-ui-rules.md.
+ *
+ * Master copy: ajnetweb-ui/src/look/ajn-ui.css. Every add-on has an identical copy in www/ajn-ui.css
+ * (python3 tools/sync_ui_kit.py; tests/test_ui_kit.py fails when a copy differs). Load it after the page's own
+ * stylesheet:  <link rel="stylesheet" href="ajn-ui.css">
+ *
+ * Colours come from the page's own variables, which ajnetweb-look.js fills from the person's dashboard
+ * appearance – so the kit never hard-codes a theme. Only the semantic colours (ok / warn / danger) are fixed.
+ */
+:root {
+  --ajn-bg: var(--bg-primary, var(--bg, #0b1020));
+  --ajn-surface: var(--bg-surface, var(--surface, var(--card, #121a2b)));
+  --ajn-surface-2: var(--bg-card, var(--surface-2, var(--card2, #18223a)));
+  --ajn-hover: var(--bg-hover, rgba(255, 255, 255, 0.06));
+  --ajn-border: var(--border-color, var(--border, rgba(255, 255, 255, 0.1)));
+  --ajn-text: var(--text-primary, var(--text, #eef2f8));
+  --ajn-text-2: var(--text-secondary, var(--text-2, var(--muted, #9aa6b8)));
+  --ajn-muted: var(--text-muted, var(--muted, #6b778a));
+  --ajn-accent: var(--accent, #2bb3c0);
+  --ajn-accent-soft: var(--accent-subtle, var(--accent-soft, rgba(43, 179, 192, 0.14)));
+  --ajn-on-accent: #04121a;
+  --ajn-ok: #22c55e;
+  --ajn-warn: #f59e0b;
+  --ajn-danger: #ef4444;
+  --ajn-radius: 12px;
+  --ajn-radius-sm: 8px;
+  --ajn-gap: 16px;
+  --ajn-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+  --ajn-tap: 44px;               /* smallest touch target */
+}
+
+/* ---------------------------------------------------------------- page frame */
+.ajn-page {
+  font-family: var(--ajn-font);
+  color: var(--ajn-text);
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ajn-gap);
+}
+
+/* header: title + one status line on the left, at most three icon buttons on the right */
+.ajn-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ajn-header .ajn-title { flex: 1 1 260px; min-width: 0; }
+.ajn-header h1 { font-size: 20px; font-weight: 650; margin: 0; line-height: 1.25; }
+.ajn-header .ajn-sub { color: var(--ajn-text-2); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.ajn-header .ajn-actions { display: flex; align-items: center; gap: 8px; }
+
+/* tabs: one row, scrolls sideways on phones, never wraps into two rows */
+.ajn-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--ajn-surface);
+  border: 1px solid var(--ajn-border);
+  border-radius: var(--ajn-radius);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ajn-tabs::-webkit-scrollbar { display: none; }
+.ajn-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--ajn-radius-sm);
+  background: transparent;
+  color: var(--ajn-text-2);
+  font: 500 14px var(--ajn-font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ajn-tab:hover { background: var(--ajn-hover); color: var(--ajn-text); }
+.ajn-tab.active, .ajn-tab[aria-selected="true"] { background: var(--ajn-accent-soft); color: var(--ajn-text); }
+.ajn-tab svg { width: 18px; height: 18px; }
+
+/* ---------------------------------------------------------------- cards and layout */
+.ajn-card {
+  background: var(--ajn-surface);
+  border: 1px solid var(--ajn-border);
+  border-radius: var(--ajn-radius);
+  padding: 20px;
+  min-width: 0;
+}
+.ajn-card > h2, .ajn-card-title {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0 0 4px;
+}
+.ajn-card .ajn-hint, .ajn-hint { color: var(--ajn-text-2); font-size: 13px; line-height: 1.45; margin: 0 0 14px; }
+.ajn-grid { display: grid; gap: var(--ajn-gap); grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+.ajn-grid.two { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
+@media (max-width: 900px) { .ajn-grid.two { grid-template-columns: 1fr; } }
+.ajn-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ajn-row > .ajn-grow { flex: 1 1 auto; min-width: 0; }
+.ajn-list { display: flex; flex-direction: column; gap: 8px; }
+.ajn-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; min-height: var(--ajn-tap);
+  background: var(--ajn-surface-2); border: 1px solid var(--ajn-border); border-radius: var(--ajn-radius-sm);
+}
+.ajn-item .ajn-item-main { flex: 1 1 auto; min-width: 0; }
+.ajn-item .ajn-item-title { font-weight: 600; }
+.ajn-item .ajn-item-sub { color: var(--ajn-text-2); font-size: 13px; overflow-wrap: anywhere; }
+.ajn-section-title {
+  font-size: 13px; font-weight: 600; color: var(--ajn-text-2);
+  margin: 18px 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+
+/* ---------------------------------------------------------------- buttons: primary (one per card), normal, quiet, danger */
+.ajn-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--ajn-tap); padding: 0 16px;
+  border-radius: var(--ajn-radius-sm);
+  border: 1px solid var(--ajn-border);
+  background: var(--ajn-surface-2);
+  color: var(--ajn-text);
+  font: 600 14px var(--ajn-font);
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.ajn-btn:hover { background: var(--ajn-hover); }
+.ajn-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ajn-btn.primary { background: var(--ajn-accent); border-color: transparent; color: var(--ajn-on-accent); }
+.ajn-btn.primary:hover { filter: brightness(1.08); }
+.ajn-btn.quiet { background: transparent; border-color: transparent; color: var(--ajn-text-2); }
+.ajn-btn.quiet:hover { background: var(--ajn-hover); color: var(--ajn-text); }
+.ajn-btn.danger { color: var(--ajn-danger); }
+.ajn-btn.danger.solid { background: var(--ajn-danger); color: #fff; border-color: transparent; }
+.ajn-btn.small { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.ajn-btn.block { width: 100%; }
+.ajn-icon-btn {
+  width: var(--ajn-tap); height: var(--ajn-tap); padding: 0; display: inline-grid; place-items: center;
+  border-radius: 50%; border: 1px solid transparent; background: transparent; color: var(--ajn-text-2); cursor: pointer;
+}
+.ajn-icon-btn:hover { background: var(--ajn-hover); color: var(--ajn-text); }
+.ajn-icon-btn svg { width: 20px; height: 20px; }
+
+/* ---------------------------------------------------------------- forms: label above the field, hint below */
+.ajn-form { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.ajn-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ajn-field.full { grid-column: 1 / -1; }
+.ajn-field > label, .ajn-label { font-size: 13px; font-weight: 600; color: var(--ajn-text-2); }
+.ajn-field input, .ajn-field select, .ajn-field textarea, .ajn-input {
+  width: 100%; box-sizing: border-box; min-height: var(--ajn-tap); padding: 0 12px;
+  background: var(--ajn-bg); color: var(--ajn-text);
+  border: 1px solid var(--ajn-border); border-radius: var(--ajn-radius-sm);
+  font: 14px var(--ajn-font);
+}
+.ajn-field textarea { padding: 10px 12px; min-height: 88px; }
+.ajn-field input:focus, .ajn-field select:focus, .ajn-field textarea:focus, .ajn-input:focus {
+  outline: 2px solid var(--ajn-accent); outline-offset: 1px;
+}
+.ajn-field .ajn-field-hint { font-size: 12px; color: var(--ajn-muted); }
+.ajn-field .ajn-field-row { display: flex; gap: 8px; }
+.ajn-field .ajn-field-row > input { flex: 1 1 auto; }
+.ajn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ajn-chip {
+  min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ajn-border);
+  background: transparent; color: var(--ajn-text-2); font: 500 13px var(--ajn-font); cursor: pointer;
+}
+.ajn-chip.active, .ajn-chip[aria-pressed="true"] { background: var(--ajn-accent-soft); color: var(--ajn-text); border-color: var(--ajn-accent); }
+.ajn-form-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------- status: badges, empty states, toasts */
+.ajn-badge {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px;
+  border-radius: 999px; font: 600 12px var(--ajn-font); white-space: nowrap;
+  background: var(--ajn-hover); color: var(--ajn-text-2);
+}
+.ajn-badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ajn-badge.ok { color: var(--ajn-ok); background: color-mix(in srgb, var(--ajn-ok) 14%, transparent); }
+.ajn-badge.warn { color: var(--ajn-warn); background: color-mix(in srgb, var(--ajn-warn) 14%, transparent); }
+.ajn-badge.danger { color: var(--ajn-danger); background: color-mix(in srgb, var(--ajn-danger) 14%, transparent); }
+.ajn-badge.plain::before { display: none; }
+.ajn-empty { text-align: center; color: var(--ajn-text-2); padding: 28px 12px; font-size: 14px; }
+.ajn-empty strong { display: block; color: var(--ajn-text); margin-bottom: 4px; }
+.ajn-notice {
+  padding: 12px 14px; border-radius: var(--ajn-radius-sm); font-size: 14px; line-height: 1.45;
+  background: var(--ajn-accent-soft); border: 1px solid var(--ajn-border);
+}
+.ajn-notice.warn { background: color-mix(in srgb, var(--ajn-warn) 12%, transparent); }
+.ajn-notice.danger { background: color-mix(in srgb, var(--ajn-danger) 12%, transparent); }
+#ajn-toasts {
+  position: fixed; inset-inline: 0; bottom: 16px; z-index: 9999; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.ajn-toast {
+  pointer-events: auto; max-width: min(560px, calc(100vw - 32px));
+  padding: 12px 16px; border-radius: var(--ajn-radius-sm);
+  background: var(--ajn-surface-2); color: var(--ajn-text); border: 1px solid var(--ajn-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); font: 14px var(--ajn-font);
+  border-inline-start: 4px solid var(--ajn-accent);
+}
+.ajn-toast.ok { border-inline-start-color: var(--ajn-ok); }
+.ajn-toast.warn { border-inline-start-color: var(--ajn-warn); }
+.ajn-toast.danger { border-inline-start-color: var(--ajn-danger); }
+
+/* ---------------------------------------------------------------- dialogs */
+.ajn-dialog {
+  border: 1px solid var(--ajn-border); border-radius: var(--ajn-radius); padding: 0;
+  background: var(--ajn-surface); color: var(--ajn-text); width: min(560px, calc(100vw - 32px));
+}
+.ajn-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.ajn-dialog header, .ajn-dialog footer { padding: 16px 20px; display: flex; align-items: center; gap: 8px; }
+.ajn-dialog header { border-bottom: 1px solid var(--ajn-border); font-weight: 650; }
+.ajn-dialog footer { border-top: 1px solid var(--ajn-border); justify-content: flex-end; }
+.ajn-dialog .ajn-dialog-body { padding: 20px; }
+
+@media (max-width: 600px) {
+  .ajn-page { padding: 10px; }
+  .ajn-card { padding: 16px; }
+  .ajn-form { grid-template-columns: 1fr; }
+}

@@ -5,121 +5,93 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>AJ Netweb Intercom &amp; Door Station</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="ajn-ui.css">
+  <script src="ajn-ui.js"></script>
   <script src="ajnetweb-look.js" data-vars='{"--bg-primary":"bg","--bg-space":"bg","--bg-panel":"surface","--bg-surface":"surface","--bg-card":"surface2","--bg-hover":"hover","--border-color":"border","--border-subtle":"border","--text-primary":"text","--text-secondary":"text2","--text-muted":"muted","--text-dim":"muted","--accent":"accent","--accent-hover":"accent_hover","--accent-glow":"accent_glow","--accent-subtle":"accent_soft"}'></script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔔</text></svg>">
 </head>
 <body>
-  <!-- Header Bar -->
-  <header class="app-header">
-    <div class="brand">
-      <div class="logo-icon">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
-      </div>
-      <div>
-        <div class="title-row">
-          <h1>AJ Netweb Door Station</h1>
-          <span id="intercomBrandBadge" class="badge neutral">Connecting...</span>
-        </div>
-        <div class="subtitle" id="intercomSubTitle">Hikvision &amp; Dahua Video Intercom</div>
-      </div>
+  <!-- Header: name + one status line; sound, notifications, Manage (UI rules §2) -->
+  <header class="app-header ajn-header">
+    <div class="ajn-title">
+      <h1>Door station <span id="intercomBrandBadge" class="badge neutral">Connecting…</span></h1>
+      <div class="ajn-sub" id="intercomSubTitle">Connecting to the door station…</div>
     </div>
-
-    <!-- Navigation Tabs -->
-    <nav class="nav-tabs">
-      <button class="nav-btn active" data-tab="live">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M23 7l-7 5 7 5V7z"></path>
-          <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-        </svg>
-        <span>Live Monitor</span>
-      </button>
-      <button class="nav-btn" data-tab="visitors">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-          <circle cx="9" cy="7" r="4"></circle>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-        </svg>
-        <span>Visitor Gallery</span>
-      </button>
-      <button class="nav-btn admin-only" data-tab="credentials">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-        </svg>
-        <span>Access Passes &amp; QR</span>
-      </button>
-      <button class="nav-btn" data-tab="room-intercom">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-        </svg>
-        <span>Room Intercom</span>
-      </button>
-      <button class="nav-btn admin-only" data-tab="discover">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"></circle>
-          <line x1="12" y1="2" x2="12" y2="6"></line>
-          <line x1="12" y1="18" x2="12" y2="22"></line>
-          <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
-          <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
-          <line x1="2" y1="12" x2="6" y2="12"></line>
-          <line x1="18" y1="12" x2="22" y2="12"></line>
-        </svg>
-        <span>Scanner</span>
-      </button>
-      <button class="nav-btn admin-only" data-tab="settings">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-        <span>Settings</span>
-      </button>
-    </nav>
-
-    <!-- Header Actions -->
-    <div class="header-actions">
-      <!-- View / Edit Mode Toggle Button -->
-      <button id="btnModeToggle" class="mode-toggle-btn" title="Toggle between View Mode and Editor Mode">
-        <span class="mode-icon">🔒</span>
-        <span class="mode-text">View Mode</span>
-      </button>
-
-      <!-- Quick Theme Switcher -->
-      <div class="theme-select" data-ajn-look-hide>
-        <select id="quickThemeSelect" title="Color Theme">
-          <option value="cyan">⚡ Cyber Cyan</option>
-          <option value="emerald">🌲 Emerald Night</option>
-          <option value="amber">🌕 Tactical Amber</option>
-          <option value="crimson">🚨 Crimson Alert</option>
-          <option value="titanium">🌌 Titanium Slate</option>
-          <option value="custom">🎨 Custom Color</option>
-      </div>
-
-      <!-- Custom Color Picker -->
-      <label class="theme-color-picker" id="colorPickerWrapper" data-ajn-look-hide title="Choose Custom Accent Color" style="display:none;">
-        <input type="color" id="headerColorPicker" value="#00e5ff">
-      </label>
-
-      <!-- Browser Notification Permission Toggle -->
-      <button id="btnNotifyToggle" class="icon-btn" title="Enable Browser Push Notifications">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
-      </button>
-
-      <!-- Mute/Sound Toggle -->
-      <button id="btnSoundToggle" class="icon-btn" title="Toggle Doorbell Chime Sound">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div class="ajn-actions header-actions">
+      <button id="btnSoundToggle" class="icon-btn ajn-icon-btn" title="Doorbell sound on/off" aria-label="Doorbell sound">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
           <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
         </svg>
       </button>
+      <button id="btnNotifyToggle" class="icon-btn ajn-icon-btn" title="Browser notifications for the doorbell" aria-label="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+      </button>
+      <button id="btnModeToggle" class="mode-toggle-btn ajn-btn small" title="Show or hide the set-up tabs">
+        <span class="mode-icon"></span><span class="mode-text">Manage</span>
+      </button>
+      <!-- colours follow the dashboard appearance (UI rules §1); kept hidden for pages opened outside Home Assistant -->
+      <select id="quickThemeSelect" hidden aria-hidden="true">
+        <option value="cyan">Cyan</option><option value="emerald">Emerald</option><option value="amber">Amber</option>
+        <option value="crimson">Crimson</option><option value="titanium">Titanium</option><option value="custom">Custom</option>
+      </select>
+      <input type="color" id="headerColorPicker" value="#00e5ff" hidden aria-hidden="true">
+      <span id="colorPickerWrapper" hidden></span>
     </div>
   </header>
+  <nav class="nav-tabs ajn-tabs" aria-label="Sections">
+    <button class="nav-btn ajn-tab active" data-tab="live">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M23 7l-7 5 7 5V7z"></path>
+        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+      </svg>
+      <span>Live</span>
+    </button>
+    <button class="nav-btn ajn-tab" data-tab="visitors">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+      </svg>
+      <span>Visitors</span>
+    </button>
+    <button class="nav-btn ajn-tab admin-only" data-tab="credentials">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+      </svg>
+      <span>Passes</span>
+    </button>
+    <button class="nav-btn ajn-tab" data-tab="room-intercom">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+      </svg>
+      <span>Rooms</span>
+    </button>
+    <button class="nav-btn ajn-tab admin-only" data-tab="discover">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="2" x2="12" y2="6"></line>
+        <line x1="12" y1="18" x2="12" y2="22"></line>
+        <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
+        <line x1="16.24" y1="16.24" x2="19.07" y2="19.07"></line>
+        <line x1="2" y1="12" x2="6" y2="12"></line>
+        <line x1="18" y1="12" x2="22" y2="12"></line>
+      </svg>
+      <span>Scanner</span>
+    </button>
+    <button class="nav-btn ajn-tab admin-only" data-tab="settings">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span>Settings</span>
+    </button>
+  </nav>
 
   <!-- Incoming Call Ringing Banner (Hidden by default, slides down on bell ring) -->
   <div id="callBanner" class="call-banner">
@@ -159,7 +131,7 @@
     <section id="viewLive" class="view-panel active">
       <!-- Door Station Switcher Bar -->
       <div class="station-switcher-bar" id="stationSwitcherBar" style="display:none;">
-        <span class="switcher-label">🚪 Door Station:</span>
+        <span class="switcher-label">Station</span>
         <div class="filter-pills" id="stationSwitcherPills"></div>
       </div>
 
@@ -169,53 +141,49 @@
           <div class="video-card-header">
             <div class="feed-title">
               <span class="live-indicator"></span>
-              <span id="feedDoorName">DOOR STATION LIVE</span>
+              <span id="feedDoorName">Live</span>
             </div>
             <div class="header-badges">
-              <button type="button" id="btnToggleStreamMode" class="btn-micro" title="Toggle between ultra-reliable Fast Snapshot Live and Continuous MJPEG">⚡ Fast Live</button>
-              <button type="button" id="btnRefreshFeed" class="btn-micro" title="Reconnect Feed">↻ Refresh</button>
-              <button type="button" id="btnCopyRtsp" class="btn-micro" title="Copy RTSP Stream URL">📋 RTSP</button>
-              <span id="doorLockBadge" class="badge success">Locked</span>
+              <button type="button" id="btnToggleStreamMode" class="btn-micro" title="Switch between smooth video and quick pictures (for slow networks)">Video mode</button>
+              <button type="button" id="btnRefreshFeed" class="btn-micro" title="Reconnect the picture">Refresh</button>
+              <span id="doorLockBadge" class="badge success">Closed</span>
               <span id="callStatusBadge" class="badge neutral">Standby</span>
             </div>
           </div>
           <div class="feed-viewport">
             <div class="feed-osd">
-              <span id="osdTitle">ENTRANCE INTERCOM</span>
-              <span id="osdModeBadge" class="badge cyber" style="font-size:0.65rem; padding:2px 6px;">⚡ LIVE</span>
+              <span id="osdTitle"></span>
+              <span id="osdModeBadge" class="badge neutral">Live</span>
               <span id="osdClock">--:--:--</span>
             </div>
-            <img id="doorLiveImage" src="api/snapshot" alt="Door Station Live Feed">
+            <img id="doorLiveImage" src="api/snapshot" alt="">
           </div>
 
           <!-- Two-Way Audio & Live Intercom Bar -->
           <div class="audio-intercom-bar">
             <button type="button" id="btnLiveListen" class="audio-action-btn" title="Toggle listening to door station audio">
-              <span class="audio-icon">🔊</span>
-              <span id="liveListenText">Listen to Audio</span>
+              <span id="liveListenText">Listen</span>
             </button>
             <button type="button" id="btnLiveTalk" class="audio-action-btn primary pulse-glow" title="Hold or Click to Speak through Door Station Speaker (2-Way Audio)">
-              <span class="audio-icon">🎙️</span>
-              <span id="liveTalkText">Talk to Door</span>
+              <span id="liveTalkText">Talk</span>
             </button>
             <button type="button" id="btnCallIndoorTop" class="audio-action-btn secondary" title="Ring indoor touch monitor">
-              <span class="audio-icon">📞</span>
-              <span>Ring Indoor</span>
+              <span>Call indoor screens</span>
             </button>
           </div>
         </div>
 
         <!-- Door Controls & Actions -->
         <div class="controls-card">
-          <h3>Door &amp; Gate Controls</h3>
-          <p class="hint">Click to trigger momentary electric strike release</p>
+          <h3>Doors</h3>
+          <p class="hint">Opens the door for a few seconds.</p>
 
           <div class="doors-action-list">
             <!-- Door 1 Action Button -->
             <div class="door-action-item">
               <div class="door-meta">
                 <span class="door-name" id="labelDoor1">Main Gate</span>
-                <span class="door-sub">Relay 1 · Primary Lock</span>
+                <span class="door-sub">Door 1</span>
               </div>
               <button id="btnUnlockDoor1" class="unlock-btn">
                 <div class="unlock-icon">
@@ -224,7 +192,7 @@
                     <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
                   </svg>
                 </div>
-                <span>UNLOCK</span>
+                <span>Open</span>
               </button>
             </div>
 
@@ -232,7 +200,7 @@
             <div class="door-action-item">
               <div class="door-meta">
                 <span class="door-name" id="labelDoor2">Pedestrian Door</span>
-                <span class="door-sub">Relay 2 · Secondary Lock</span>
+                <span class="door-sub">Door 2</span>
               </div>
               <button id="btnUnlockDoor2" class="unlock-btn secondary">
                 <div class="unlock-icon">
@@ -241,16 +209,16 @@
                     <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
                   </svg>
                 </div>
-                <span>UNLOCK</span>
+                <span>Open</span>
               </button>
             </div>
           </div>
 
           <!-- Real-time Activity Mini-Feed -->
           <div class="mini-activity-section">
-            <h4>Recent Activity</h4>
+            <h4>Recent activity</h4>
             <div class="mini-activity-list" id="miniActivityList">
-              <div class="empty-hint">Awaiting door station events...</div>
+              <div class="empty-hint">Nothing yet today.</div>
             </div>
           </div>
         </div>
@@ -260,7 +228,7 @@
     <!-- VIEW: VISITOR GALLERY -->
     <section id="viewVisitors" class="view-panel">
       <div class="gallery-header">
-        <h2>Visitor Snapshot Gallery</h2>
+        <h2>Visitors</h2>
         <p class="hint">High-resolution snapshots captured automatically when the doorbell button is pressed.</p>
       </div>
       <div class="visitors-grid" id="visitorsGrid">
@@ -272,122 +240,67 @@
 
     <!-- VIEW: ACCESS PASSES & QR / PIN CREDENTIALS -->
     <section id="viewCredentials" class="view-panel">
-      <div class="credentials-layout">
-        <!-- Pass Issuer Card -->
-        <div class="pass-issuer-card">
-          <div class="issuer-header">
-            <div class="issuer-badge">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-              </svg>
-              <span>Hikvision MinMoe &amp; Access Terminal ISAPI Provisioning</span>
+      <div class="ajn-grid two">
+        <!-- New guest pass (UI rules: one card, one primary button) -->
+        <div class="ajn-card">
+          <h2>New guest pass</h2>
+          <p class="ajn-hint">A PIN, a card or a QR code that opens one door for a limited time. It is saved on the
+            door station or access terminal itself.</p>
+          <form id="passForm" class="ajn-form">
+            <div class="ajn-field">
+              <label for="passGuestName">Guest name</label>
+              <input type="text" id="passGuestName" placeholder="e.g. Ahmed – delivery" required />
             </div>
-            <h2>Issue Guest Pass &amp; Terminal QR / PIN</h2>
-            <p class="hint">
-              Directly provisions guest credentials onto terminals (DS-K1T502, DS-K1T671, DS-K1T673, DS-K1T321, DS-K1T342).
-              Eliminates the need for Hik-Partner Pro or terminal web browser logins!
-            </p>
-          </div>
-
-          <form id="passForm" class="pass-form">
-            <div class="form-grid-2">
-              <div class="form-row">
-                <label for="passGuestName">Guest Name / Reason</label>
-                <input type="text" id="passGuestName" placeholder="e.g. Guest Alice or Delivery" required />
-              </div>
-              <div class="form-row">
-                <label for="passDoorSelect">Allowed Door / Relay</label>
-                <select id="passDoorSelect">
-                  <option value="1">Door 1 (Main Gate)</option>
-                  <option value="2">Door 2 (Pedestrian)</option>
-                </select>
+            <div class="ajn-field">
+              <label for="passDoorSelect">Door</label>
+              <select id="passDoorSelect">
+                <option value="1">Door 1 (Main Gate)</option>
+                <option value="2">Door 2 (Pedestrian)</option>
+              </select>
+            </div>
+            <div class="ajn-field full">
+              <label>Valid for</label>
+              <div class="ajn-chips">
+                <button type="button" class="duration-chip ajn-chip active" data-hours="4">4 hours</button>
+                <button type="button" class="duration-chip ajn-chip" data-hours="8">8 hours</button>
+                <button type="button" class="duration-chip ajn-chip" data-hours="24">1 day</button>
+                <button type="button" class="duration-chip ajn-chip" data-hours="72">3 days</button>
+                <button type="button" class="duration-chip ajn-chip" data-hours="168">1 week</button>
               </div>
             </div>
-
-            <!-- Duration Presets -->
-            <div class="form-row">
-              <label>Validity Duration</label>
-              <div class="duration-chips">
-                <button type="button" class="duration-chip active" data-hours="4">4 Hours</button>
-                <button type="button" class="duration-chip" data-hours="8">8 Hours</button>
-                <button type="button" class="duration-chip" data-hours="24">24 Hours (1 Day)</button>
-                <button type="button" class="duration-chip" data-hours="72">3 Days</button>
-                <button type="button" class="duration-chip" data-hours="168">1 Week</button>
+            <div class="ajn-field">
+              <label for="passPinCode">PIN</label>
+              <div class="ajn-field-row">
+                <input type="text" id="passPinCode" placeholder="6 digits" maxlength="8" inputmode="numeric" />
+                <button type="button" id="btnRandomPin" class="ajn-btn small">New</button>
               </div>
+              <span class="ajn-field-hint">For the keypad. Leave empty for no PIN.</span>
             </div>
-
-            <div class="form-grid-2">
-              <div class="form-row">
-                <label for="passPinCode">
-                  PIN Code (Keypad / Touchscreen)
-                  <button type="button" id="btnRandomPin" class="btn-micro">🎲 Randomize</button>
-                </label>
-                <input type="text" id="passPinCode" placeholder="6-digit PIN" maxlength="8" />
+            <div class="ajn-field">
+              <label for="passCardNo">Card or QR number</label>
+              <div class="ajn-field-row">
+                <input type="text" id="passCardNo" placeholder="Card number" maxlength="16" inputmode="numeric" />
+                <button type="button" id="btnRandomCard" class="ajn-btn small" title="Make a number for a QR code">New</button>
               </div>
-              <div class="form-row">
-                <label for="passCardNo">
-                  Card No / Scannable QR Token
-                  <button type="button" id="btnRandomCard" class="btn-micro">🎲 Randomize</button>
-                  <button type="button" id="btnPunchCardForForm" class="btn-micro" title="Swipe / Punch RFID card on outdoor station to learn number">🎴 Punch on Outdoor Reader</button>
-                </label>
-                <input type="text" id="passCardNo" placeholder="8-digit QR token or swiped card number" maxlength="16" />
-              </div>
+              <button type="button" id="btnPunchCardForForm" class="ajn-btn small quiet">Read card at the door</button>
+              <span class="ajn-field-hint" id="hardwareReaderStatus">Hold the card in front of the door station's reader
+                after pressing "Read card at the door".</span>
             </div>
-
-            <div class="pass-actions">
-              <button type="submit" id="btnIssuePass" class="primary-btn pulse-glow">
-                🚀 Issue Pass &amp; Push to Terminal
-              </button>
-              <span id="passFeedback" class="feedback-msg-inline"></span>
+            <div class="ajn-form-actions">
+              <span id="passFeedback" class="ajn-grow feedback-msg-inline"></span>
+              <button type="submit" id="btnIssuePass" class="ajn-btn primary">Create pass</button>
             </div>
           </form>
         </div>
 
-        <!-- Outdoor Reader Hardware Enrollment Card -->
-        <div class="pass-issuer-card hardware-enroll-card" style="margin-top: 24px;">
-          <div class="issuer-header">
-            <div class="issuer-badge">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
-              <span>Outdoor Reader Hardware Learning Mode</span>
-            </div>
-            <h2>Punch / Swipe Physical RFID Card on Door Station</h2>
-            <p class="hint">
-              For key fobs, keycards, and tags without printed card numbers: activate the outdoor reader directly so you can swipe your card on the outdoor door station to enroll automatically.
-            </p>
+        <!-- Active passes -->
+        <div class="ajn-card">
+          <div class="ajn-row">
+            <h2 class="ajn-grow ajn-card-title">Active passes</h2>
+            <button type="button" id="btnRefreshPasses" class="ajn-btn small quiet">Refresh</button>
           </div>
-          <div class="enroll-action-buttons">
-            <button type="button" id="btnStartCardEnroll" class="primary-btn pulse-glow enroll-main-btn" style="width: 100%; padding: 14px; font-size: 1rem; margin-bottom: 12px;">
-              🎴 Activate Outdoor Reader (Punch Card to Enroll)
-            </button>
-            <div class="bio-btn-row" style="display: flex; gap: 10px; margin-bottom: 14px;">
-              <button type="button" id="btnEnrollFace" class="secondary-btn" style="flex: 1;">
-                👤 Enroll Face (MinMoe)
-              </button>
-              <button type="button" id="btnEnrollFingerprint" class="secondary-btn" style="flex: 1;">
-                👆 Enroll Fingerprint (MinMoe)
-              </button>
-            </div>
-          </div>
-          <div class="hardware-status-hint" style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-dim);">
-            <span class="pulse-dot green"></span>
-            <span id="hardwareReaderStatus">Outdoor RFID Reader Ready &bull; DS-KV8113 Mifare 13.56MHz Active</span>
-          </div>
-        </div>
-
-        <!-- Active Passes List -->
-        <div class="active-passes-card">
-          <div class="active-passes-head">
-            <h3>Active &amp; Scheduled Terminal Passes</h3>
-            <button type="button" id="btnRefreshPasses" class="chip-refresh-btn">↻ Refresh</button>
-          </div>
-          <div id="passesList" class="passes-grid">
-            <div class="empty-state">
-              <p>Loading passes...</p>
-            </div>
+          <div id="passesList" class="ajn-list">
+            <div class="ajn-empty">Loading…</div>
           </div>
         </div>
       </div>
@@ -399,9 +312,9 @@
         <!-- This Display Identity Bar -->
         <div class="display-identity-card">
           <div class="identity-info">
-            <div class="identity-badge-icon">📱</div>
+            <div class="identity-badge-icon"></div>
             <div>
-              <div class="identity-title">This Screen's Location</div>
+              <div class="identity-title">This screen</div>
               <div class="identity-meta">
                 <span class="pulse-dot green" id="selfStatusDot"></span>
                 <span id="selfRoomDisplayName">Kitchen Display</span> &bull; <span class="mono" id="selfIpAddress">127.0.0.1</span>
@@ -412,24 +325,24 @@
             <div class="form-row-compact">
               <label for="selectSelfRoom">Assign Room:</label>
               <select id="selectSelfRoom">
-                <option value="Kitchen">🍳 Kitchen</option>
-                <option value="Master Bedroom">🛏️ Master Bedroom</option>
-                <option value="Majlis">🏛️ Majlis</option>
-                <option value="Living Room">🛋️ Living Room</option>
-                <option value="Dining Room">🍽️ Dining Room</option>
-                <option value="Kids Room">🧸 Kids Room</option>
-                <option value="Home Office">💼 Home Office</option>
-                <option value="Garden Pavilion">🌲 Garden Pavilion</option>
-                <option value="Gym / Wellness">🏋️ Gym</option>
-                <option value="Service Quarters">🛎️ Service Quarters</option>
+                <option value="Kitchen">Kitchen</option>
+                <option value="Master Bedroom">Master Bedroom</option>
+                <option value="Majlis">Majlis</option>
+                <option value="Living Room">Living Room</option>
+                <option value="Dining Room">Dining Room</option>
+                <option value="Kids Room">Kids Room</option>
+                <option value="Home Office">Home Office</option>
+                <option value="Garden Pavilion">Garden Pavilion</option>
+                <option value="Gym / Wellness">Gym</option>
+                <option value="Service Quarters">Service Quarters</option>
               </select>
             </div>
             <div class="form-row-compact">
               <label for="selectSelfStatus">Status:</label>
               <select id="selectSelfStatus">
-                <option value="available">🟢 Available</option>
-                <option value="dnd">🔴 Do Not Disturb</option>
-                <option value="auto_answer">⚡ Auto-Answer</option>
+                <option value="available">Available</option>
+                <option value="dnd">Do Not Disturb</option>
+                <option value="auto_answer">Answer automatically</option>
               </select>
             </div>
           </div>
@@ -438,24 +351,24 @@
         <!-- All-Call Villa Broadcast Card (PA System) -->
         <div class="broadcast-card">
           <div class="broadcast-header">
-            <div class="broadcast-icon">📢</div>
+            <div class="broadcast-icon"></div>
             <div>
-              <h3>Villa All-Call Public Address (PA)</h3>
+              <h3>Announce to all rooms</h3>
               <p class="hint">Broadcast an audio chime and announcement to all connected wall displays in the villa simultaneously.</p>
             </div>
           </div>
           <div class="broadcast-body">
             <div class="broadcast-presets">
-              <button type="button" class="preset-chip" data-msg="Dinner is ready! Please come to the dining room.">🍽️ Dinner Ready</button>
-              <button type="button" class="preset-chip" data-msg="Guests have arrived in the Majlis.">🏛️ Guests in Majlis</button>
-              <button type="button" class="preset-chip" data-msg="The school bus has arrived outside.">🚌 School Bus Here</button>
-              <button type="button" class="preset-chip" data-msg="Family meeting in the living room.">👨‍👩‍👧‍👦 Family Meeting</button>
-              <button type="button" class="preset-chip" data-msg="Please check the front entrance.">🚪 Check Entrance</button>
+              <button type="button" class="preset-chip" data-msg="Dinner is ready! Please come to the dining room.">Dinner Ready</button>
+              <button type="button" class="preset-chip" data-msg="Guests have arrived in the Majlis.">Guests in Majlis</button>
+              <button type="button" class="preset-chip" data-msg="The school bus has arrived outside.">School Bus Here</button>
+              <button type="button" class="preset-chip" data-msg="Family meeting in the living room.">Family Meeting</button>
+              <button type="button" class="preset-chip" data-msg="Please check the front entrance.">Check Entrance</button>
             </div>
             <div class="broadcast-input-row">
               <input type="text" id="broadcastInput" placeholder="Type custom announcement (e.g. Please bring drinks to the patio)..." />
               <button type="button" id="btnSendBroadcast" class="primary-btn pulse-glow">
-                📢 Broadcast to All Displays
+                Announce
               </button>
             </div>
             <span id="broadcastFeedback" class="feedback-msg-inline"></span>
@@ -466,14 +379,14 @@
         <div class="rooms-directory-card">
           <div class="directory-head">
             <div>
-              <h3>Villa Rooms &amp; Indoor Displays</h3>
+              <h3>Rooms</h3>
               <p class="hint">Tap any room to initiate an instant two-way audio call or send a quick room page.</p>
             </div>
             <button type="button" id="btnRefreshDisplays" class="chip-refresh-btn">↻ Refresh Rooms</button>
           </div>
           <div id="displaysGrid" class="rooms-grid">
             <div class="empty-state">
-              <p>Scanning villa displays...</p>
+              <p>Looking for screens…</p>
             </div>
           </div>
         </div>
@@ -481,41 +394,14 @@
         <!-- Hardware Indoor Station Bridge Card -->
         <div class="hardware-station-card">
           <div class="hardware-head">
-            <div class="hardware-icon">📟</div>
+            <div class="hardware-icon"></div>
             <div>
-              <h3>Physical Indoor Station Bridge (Hikvision DS-KH / Dahua VTH)</h3>
-              <p class="hint">Ring physical wall-mounted indoor intercom monitors installed throughout the property.</p>
+              <h3>Indoor screens (Hikvision / Dahua)</h3>
+              <p class="hint">Ring the wall screens that came with the door station.</p>
             </div>
           </div>
-          <div class="hardware-dials-grid">
-            <div class="station-chip" data-unit="101">
-              <div class="station-info">
-                <b>Station 101</b>
-                <span>Ground Floor Main</span>
-              </div>
-              <button type="button" class="btn-micro btn-ring-hw" data-unit="101">📞 Ring Station</button>
-            </div>
-            <div class="station-chip" data-unit="102">
-              <div class="station-info">
-                <b>Station 102</b>
-                <span>Majlis Reception</span>
-              </div>
-              <button type="button" class="btn-micro btn-ring-hw" data-unit="102">📞 Ring Station</button>
-            </div>
-            <div class="station-chip" data-unit="201">
-              <div class="station-info">
-                <b>Station 201</b>
-                <span>First Floor Master</span>
-              </div>
-              <button type="button" class="btn-micro btn-ring-hw" data-unit="201">📞 Ring Station</button>
-            </div>
-            <div class="station-chip" data-unit="301">
-              <div class="station-info">
-                <b>Station 301</b>
-                <span>Penthouse / Roof</span>
-              </div>
-              <button type="button" class="btn-micro btn-ring-hw" data-unit="301">📞 Ring Station</button>
-            </div>
+          <div class="hardware-dials-grid ajn-list" id="hwStationsGrid">
+            <div class="ajn-empty">No indoor screens yet. Add them in Settings or with the Scanner.</div>
           </div>
         </div>
       </div>
@@ -531,7 +417,7 @@
               <span class="pulse-radar-dot"></span>
               Scanner
             </h2>
-            <p class="discover-subtitle">Automated network discovery for Hikvision Villa Door Stations, Indoor Displays, Access Terminals &amp; Dahua VTOs.</p>
+            <p class="discover-subtitle">Finds door stations, indoor screens and access terminals on your network.</p>
           </div>
           <div class="discover-actions" style="display:flex; gap:10px; align-items:center;">
             <button id="btnSelectAllDiscover" class="secondary-btn" style="display:none;">Select All</button>
@@ -577,23 +463,23 @@
     <!-- VIEW: SETTINGS -->
     <section id="viewSettings" class="view-panel">
       <div class="settings-card">
-        <h2>Intercom &amp; Door Station Settings</h2>
-        <p class="hint">Configure your Hikvision or Dahua VTO connection, door names, and automated capture preferences.</p>
+        <h2>Settings</h2>
+        <p class="hint">Door stations, indoor screens, door names and what happens when someone rings.</p>
 
         <!-- Quick Discovery Banner -->
         <div class="discover-banner">
           <div class="banner-info">
-            <div class="banner-title">🔍 Auto-discover door stations &amp; displays</div>
-            <div class="banner-desc">Zero manual typing. Scan your local subnet to automatically locate Hikvision Villa Door Stations (DS-KV/KD), Android Touch Displays (DS-KH), and Dahua VTOs with 1-click adoption.</div>
+            <div class="banner-title">Find devices</div>
+            <div class="banner-desc">The Scanner finds door stations, indoor screens and access terminals on your network.</div>
           </div>
           <button type="button" id="btnQuickScan" class="primary-btn">
-            <span class="pulse-radar-dot" style="margin-right:6px;"></span> Open Scanner
+            Open the Scanner
           </button>
         </div>
 
         <!-- Managed Door Stations -->
         <div class="settings-section-title" style="display:flex; justify-content:space-between; align-items:center;">
-          <span>Managed Door Stations (Hikvision / Dahua VTO)</span>
+          <span>Door stations</span>
           <button type="button" id="btnAddManualDoorStation" class="secondary-btn admin-only" style="padding:4px 10px; font-size:0.8rem;">
             + Add Door Station Manually
           </button>
@@ -606,7 +492,7 @@
 
         <!-- Managed Indoor Displays & Touch Panels -->
         <div class="settings-section-title" style="display:flex; justify-content:space-between; align-items:center;">
-          <span>Managed Indoor Displays &amp; Touch Panels (DS-KH / Android Kiosks)</span>
+          <span>Indoor screens</span>
           <button type="button" id="btnAddManualIndoorStation" class="secondary-btn admin-only" style="padding:4px 10px; font-size:0.8rem;">
             + Add Indoor Display Manually
           </button>
@@ -663,7 +549,7 @@
           <div class="form-row">
             <label for="cfgBrand">Door Station Brand</label>
             <select id="cfgBrand">
-              <option value="auto">Auto-Detect (Hikvision / Dahua VTO)</option>
+              <option value="auto">Detect automatically</option>
               <option value="hikvision">Hikvision (ISAPI)</option>
               <option value="dahua">Dahua / Amcrest (CGI / RPC)</option>
             </select>
@@ -711,7 +597,7 @@
           <div class="settings-section-title">Dynamic Mobile Push Notifications (Hik-Connect / DMSS Engine)</div>
           
           <div class="settings-notice-box">
-            <div class="notice-icon">⚡</div>
+            <div class="notice-icon"></div>
             <div class="notice-text">
               <strong>Zero-Maintenance Architecture:</strong> Discovers all active iOS &amp; Android devices automatically. Reinstalling apps or adding new phones works immediately with zero manual automations or YAML editing.
             </div>
@@ -726,7 +612,7 @@
               <span class="device-chip-loading">Scanning active Companion App devices...</span>
             </div>
             <div class="test-push-row">
-              <button type="button" id="btnTestPushRing" class="secondary-btn highlight-btn">🔔 Send Test Ring &amp; Push to All Devices</button>
+              <button type="button" id="btnTestPushRing" class="secondary-btn highlight-btn">Send a test ring</button>
               <span id="pushTestFeedback" class="feedback-msg-inline"></span>
             </div>
           </div>
@@ -773,7 +659,7 @@
       <button id="passModalCloseBtn" class="modal-close-btn">&times;</button>
       <div class="pass-badge-render" id="passBadgeRender">
         <div class="pass-badge-header">
-          <div class="pass-badge-brand">⚡ AJ NETWEB ACCESS PASS</div>
+          <div class="pass-badge-brand">Access pass</div>
           <div class="pass-badge-gate" id="modalDoorName">Main Gate</div>
         </div>
         <div class="pass-qr-container" id="passQrContainer">
@@ -800,9 +686,9 @@
         </div>
       </div>
       <div class="pass-modal-actions">
-        <button id="btnSharePass" class="primary-btn">📱 Share Pass (WhatsApp / Text)</button>
-        <button id="btnCopyPassText" class="secondary-btn">📋 Copy Pass Info</button>
-        <button id="btnPrintPass" class="secondary-btn">🖨️ Print Badge</button>
+        <button id="btnSharePass" class="primary-btn">Share</button>
+        <button id="btnCopyPassText" class="secondary-btn">Copy</button>
+        <button id="btnPrintPass" class="secondary-btn">Print</button>
       </div>
     </div>
   </div>
@@ -812,7 +698,7 @@
     <div class="modal-box call-modal-box">
       <div class="call-modal-avatar-wrapper">
         <div class="call-pulse-ring" id="callPulseRing"></div>
-        <div class="call-avatar" id="callAvatarIcon">📞</div>
+        <div class="call-avatar" id="callAvatarIcon"></div>
       </div>
       <div class="call-status-label" id="callStatusLabel">Calling...</div>
       <h2 class="call-party-name" id="callPartyName">Master Bedroom</h2>
@@ -849,11 +735,11 @@
       <!-- In-Call Active Controls -->
       <div class="call-actions-row" id="callConnectedActions" style="display:none;">
         <button id="btnMuteMic" class="call-btn btn-action" title="Mute Microphone">
-          <span id="muteMicIcon">🎙️</span>
+          <span id="muteMicIcon"></span>
           <span id="muteMicText">Mute</span>
         </button>
         <button id="btnQuickUnlockInCall" class="call-btn btn-action" title="Unlock Main Gate">
-          <span>🔓</span>
+          <span></span>
           <span>Open Gate</span>
         </button>
         <button id="btnHangupCall" class="call-btn btn-hangup" title="End Call">
@@ -870,7 +756,7 @@
   <!-- Villa All-Call Broadcast Slide-Down Banner -->
   <div id="broadcastBanner" class="broadcast-banner" style="display:none;">
     <div class="broadcast-banner-content">
-      <span class="broadcast-banner-icon">📢</span>
+      <span class="broadcast-banner-icon"></span>
       <div class="broadcast-banner-text">
         <b id="broadcastSenderName">Villa Announcement</b>
         <p id="broadcastMessageText">Dinner is ready!</p>
@@ -884,7 +770,7 @@
     <div class="modal-box">
       <div class="modal-header">
         <div class="modal-title-group">
-          <span class="modal-badge">⚡ 1-Click Adopt</span>
+          <span class="modal-badge">Add device</span>
           <h3 id="adoptModalTitle">Adopt Intercom Device</h3>
         </div>
         <button id="btnAdoptModalClose" class="icon-btn">&times;</button>
@@ -911,11 +797,47 @@
   </div>
 
   <!-- Manual Station Modal -->
+  <div id="secureStationModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-badge">Security</span>
+          <h3 id="secureStationTitle">Secure this station</h3>
+        </div>
+        <button type="button" id="btnSecureClose" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body adopt-form">
+      <p class="form-hint">This turns off the station's SIP port that answers anyone, turns off its built-in phone
+        server and connects it to this add-on with a new random password. Then it checks that the open port no longer
+        answers. Your router or a separate network for door stations is still the strongest protection – see the
+        Documentation tab.</p>
+      <p class="form-hint">MQTT login for the station (to open the door and get events in Home Assistant): create a
+        Home Assistant user for it (not an administrator) – the Mosquitto broker accepts Home Assistant users.
+        It is sent to the station only and not shown again.</p>
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="secureMqttUser">MQTT user name</label>
+          <input type="text" id="secureMqttUser" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="secureMqttPass">MQTT password</label>
+          <input type="password" id="secureMqttPass" autocomplete="new-password" />
+        </div>
+      </div>
+      <div id="secureStationResult"></div>
+      <div class="modal-actions">
+        <button type="button" id="btnSecureCancel" class="secondary-btn">Close</button>
+        <button type="button" id="btnSecureRun" class="primary-btn">Secure now</button>
+      </div>
+      </div>
+    </div>
+  </div>
+
   <div id="manualStationModal" class="modal-backdrop" style="display:none;">
     <div class="modal-box">
       <div class="modal-header">
         <div class="modal-title-group">
-          <span class="modal-badge" id="manualStationModalBadge">🚪 Door Station</span>
+          <span class="modal-badge" id="manualStationModalBadge">Door Station</span>
           <h3 id="manualStationModalTitle">Add Intercom Station</h3>
         </div>
         <button id="btnManualStationModalClose" class="icon-btn">&times;</button>
@@ -939,6 +861,7 @@
                 <option value="auto">Auto-Detect</option>
                 <option value="hikvision">Hikvision (ISAPI)</option>
                 <option value="dahua">Dahua / Amcrest (CGI)</option>
+                <option value="smartstation">Smart station (face terminal, SIP)</option>
                 <option value="generic">Other brand (RTSP + Home Assistant)</option>
               </select>
             </div>
@@ -979,6 +902,21 @@
             <div class="form-row">
               <label for="manualStationDoor2">Door 2 Label</label>
               <input type="text" id="manualStationDoor2" value="Pedestrian Door" />
+            </div>
+          </div>
+          <div id="manualStationSmart" style="display:none;">
+            <p class="form-hint">Face terminals with the vendor's web page (port 80) and SIP video. Username and password
+              are the station's web login. After saving, press <b>Secure</b> next to the station: it turns off the
+              SIP port that answers anyone and connects the station to this add-on with its own password.</p>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="manualStationSmartDoor">Open the door with (HA entity)</label>
+                <input type="text" id="manualStationSmartDoor" placeholder="filled in by Secure (lock.… or button.…)" />
+              </div>
+              <div class="form-row">
+                <label for="manualStationSmartRing">Ring also from (HA entity, optional)</label>
+                <input type="text" id="manualStationSmartRing" placeholder="event.… from the station's MQTT" />
+              </div>
             </div>
           </div>
           <div id="manualStationGeneric" style="display:none;">
@@ -1037,15 +975,15 @@
     <div class="modal-card enroll-modal-content" style="max-width: 480px; text-align: center;">
       <div class="modal-header">
         <div class="modal-badge">
-          <span>🎴 Outdoor Hardware Enrollment Active</span>
+          <span>Reading a card</span>
         </div>
         <button type="button" class="btn-modal-close" id="btnCardEnrollClose">&times;</button>
       </div>
       <div class="enroll-body" style="padding: 24px 16px;">
         <div class="enroll-radar-ring" style="width: 80px; height: 80px; margin: 0 auto 16px; border-radius: 50%; background: rgba(56, 189, 248, 0.1); border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; font-size: 2.2rem; animation: pulseGlow 1.5s infinite;">
-          🎴
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
         </div>
-        <h3 id="enrollStatusTitle" style="margin-bottom: 8px;">Reader Activated &bull; Please Swipe Card!</h3>
+        <h3 id="enrollStatusTitle" style="margin-bottom: 8px;">Hold the card in front of the reader</h3>
         <p id="enrollStatusDesc" style="color: var(--text-dim); font-size: 0.9rem; line-height: 1.5; margin-bottom: 20px;">
           Walk to your outdoor door station (DS-KV8113) and punch/swipe your physical RFID card, key fob, or NFC badge on the card reader now.
         </p>
@@ -1053,9 +991,9 @@
           <div id="enrollCountdownBar" class="countdown-bar" style="background: var(--accent); width: 100%; height: 100%; transition: width 1s linear;"></div>
         </div>
         <div class="enroll-detected-box" id="enrollDetectedBox" style="display:none; background: rgba(34, 197, 94, 0.1); border: 1px solid var(--success); border-radius: 8px; padding: 16px; margin-bottom: 20px;">
-          <span style="display: block; font-size: 0.85rem; color: var(--success); font-weight: 600;">✓ Card Detected on Outdoor Reader!</span>
+          <span style="display: block; font-size: 0.85rem; color: var(--success); font-weight: 600;">Card read</span>
           <span id="detectedCardNo" style="display: block; font-size: 1.4rem; font-weight: 700; color: #fff; margin: 8px 0; letter-spacing: 2px;">--</span>
-          <button type="button" id="btnUseDetectedCard" class="primary-btn" style="padding: 8px 16px; font-size: 0.85rem;">Use This Card in Guest Pass</button>
+          <button type="button" id="btnUseDetectedCard" class="primary-btn" style="padding: 8px 16px; font-size: 0.85rem;">Use this card</button>
         </div>
       </div>
       <div class="modal-actions" style="justify-content: center;">

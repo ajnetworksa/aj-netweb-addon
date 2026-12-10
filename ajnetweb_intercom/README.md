@@ -1,21 +1,26 @@
 # AJ Netweb Intercom & Door Station Studio for Home Assistant
 
-Professional all-in-one Video Intercom, Door Station, and Access Terminal Studio for Hikvision, Dahua and any door station with RTSP. Real-time doorbell ring chimes, instant dual-relay electric gate release, hardware RFID card punch learning, MinMoe QR & PIN provisioning, and dynamic companion mobile push alerts for Home Assistant.
+Video intercom and door station page for Home Assistant: Hikvision, Dahua, smart-station face terminals (SIP) and any door station with RTSP. Live picture and two-way talk, open the doors, doorbell alerts on phones and wall panels, guest passes (PIN, card, QR) and calls between rooms.
 
 ![Door Station](https://raw.githubusercontent.com/ajnetworksa/aj-netweb-addon/main/ajnetweb_intercom/icon.png)
 
 ## Features
 
 - **Every brand**: Hikvision Villa & Modular Video Intercoms (ISAPI), Dahua / Amcrest VTO Door Stations (CGI/RPC), and any other door station with RTSP (*Other brand*: ring from a Home Assistant entity, doors via an entity or HTTP, talk over the RTSP back-channel).
+- **Smart stations (face terminals with SIP, no RTSP)**: live picture, talk, ring and door through the add-on, with
+  a **Secure** button that turns off the station's SIP port that answers anyone and connects it to the add-on with
+  its own random password. Needs the Mosquitto broker for opening the door from Home Assistant. Allow TCP **5070**
+  and UDP **41000–41099** from the door stations to Home Assistant (see Documentation).
+- **Any number of door stations**: each rings, streams and opens its doors on its own.
 - **📟 AJ wall panels**: ring popup, answer and talk, open doors and room-to-room calls on AJ Panel wall panels, each panel with its own Home Assistant login and the rights set in Room & Guest Pass.
 - **Last visitors**: the newest visitor photos for the dashboard and wall panels.
-- **🔒 View Mode vs ✏️ Editor Mode**: Kiosk and wall-panel safety toggle. View Mode restricts guests/family to live feed, snapshots, and gate unlock, preventing accidental device configuration changes or deletion.
-- **🎴 Outdoor RFID Hardware Learning Mode**: Tap to activate outdoor reader learning mode; swipe any physical Mifare or EM card/key fob on the outdoor station to capture its number automatically.
-- **🎫 MinMoe Guest Passes (QR & PIN)**: Directly provisions temporary or permanent PINs and QR tokens onto Hikvision MinMoe terminals (DS-K1T502, DS-K1T671, DS-K1T342) without Hik-Partner Pro or terminal web logins.
-- **⚡ Dual Door & Gate Release**: Momentary electric strike pulse for Door 1 (Main Gate) and Door 2 (Pedestrian Door).
+- **Manage / Done**: set-up tabs (Passes, Scanner, Settings) only after pressing Manage – safe on wall tablets and family phones.
+- **Read card at the door**: hold a card or key fob in front of a Hikvision station's reader to put its number into a guest pass.
+- **Guest passes**: PIN, card or QR code for one door and a limited time, saved on the Hikvision door station or access terminal (DS-K1T…).
+- **Two doors**: Momentary electric strike pulse for Door 1 (Main Gate) and Door 2 (Pedestrian Door).
 - **📱 Dynamic Mobile Push Notifications**: Zero-YAML notifications modeled after Hik-Connect and DMSS. Discovers all active mobile companion apps, sends critical alerts, and attaches live visitor photos with lock-screen unlock buttons.
 - **🔍 Built-in Scanner**: Auto-discovers IP intercoms, indoor stations, and NVRs on your local network.
-- **🎙️ Two-way audio**: talk to the door station through go2rtc (built into Home Assistant), and room-to-room calls between displays. Browsers need **https** for the microphone: use the secure home address from AJ Netweb Remote Access 1.5.0+ (the page offers it when opened over http).
+- **🎙️ Two-way audio** (own go2rtc built in since 1.11.0, port 18556): talk to the door station through go2rtc (built into Home Assistant), and room-to-room calls between displays. Browsers need **https** for the microphone: use the secure home address from AJ Netweb Remote Access 1.5.0+ (the page offers it when opened over http).
 - **Customizable Cyber Themes**: 5 curated themes, custom hex accent color picker, and pure OLED black mode.
 
 ## Configuration

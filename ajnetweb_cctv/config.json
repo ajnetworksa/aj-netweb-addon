@@ -1,6 +1,6 @@
 {
   "name": "AJ Netweb CCTV & NVR Studio",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "slug": "ajnetweb_cctv",
   "description": "Professional Hikvision & Dahua CCTV Camera Viewer with an instant device Scanner, Multi-channel Grid, Full PTZ Controller, and NVR Playback Timeline for Home Assistant.",
   "url": "https://github.com/ajnetworksa/aj-netweb-addon",

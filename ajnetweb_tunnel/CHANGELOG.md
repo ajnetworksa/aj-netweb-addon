@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.3 - Version Bumped
+- Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
+
 ## 1.5.2 - Version Bumped
 - Version bump; rebuilt UI bundle.
 

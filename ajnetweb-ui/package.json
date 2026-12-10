@@ -1,6 +1,6 @@
 {
   "name": "ajnetweb-ui",
-  "version": "3.22.1",
+  "version": "3.22.2",
   "private": true,
   "description": "AJ Netweb premium cards + dashboard strategy for Home Assistant",
   "type": "module",

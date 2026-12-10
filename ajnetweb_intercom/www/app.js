@@ -43,6 +43,8 @@
     }
   }
 
+  const BRAND_LABEL = { hikvision: "Hikvision", dahua: "Dahua", generic: "Other brand", smartstation: "Smart station" };
+  const SMART_FIELDS = [["manualStationSmartDoor", "door_1_action"], ["manualStationSmartRing", "ring_entity"]];
   const state = {
     configured: false,
     brand: "auto",
@@ -269,7 +271,6 @@
     // Video Header Stream Controls
     btnToggleStreamMode: document.getElementById("btnToggleStreamMode"),
     btnRefreshFeed: document.getElementById("btnRefreshFeed"),
-    btnCopyRtsp: document.getElementById("btnCopyRtsp"),
     osdModeBadge: document.getElementById("osdModeBadge"),
     // Two-Way Audio & Live Action Bar
     btnLiveListen: document.getElementById("btnLiveListen"),
@@ -322,7 +323,7 @@
             });
           }
         } else {
-          alert("Notifications are blocked in your browser settings. Please enable notifications for this site to receive doorbell alerts.");
+          ajn.toast("Notifications are blocked in this browser. Allow them for this site to get doorbell alerts.", "warn");
         }
       });
     }
@@ -462,15 +463,15 @@
       document.body.classList.remove("mode-view");
       document.body.classList.add("mode-edit");
       if (el.btnModeToggle) {
-        el.btnModeToggle.innerHTML = `<span class="mode-icon">✏️</span><span class="mode-text">Editor Mode</span>`;
-        el.btnModeToggle.title = "Currently in Editor Mode. Click to lock into View Mode (Kiosk/Operator)";
+        el.btnModeToggle.innerHTML = `<span class="mode-text">Done</span>`;
+        el.btnModeToggle.title = "Hide the set-up tabs (Passes, Scanner, Settings)";
       }
     } else {
       document.body.classList.remove("mode-edit");
       document.body.classList.add("mode-view");
       if (el.btnModeToggle) {
-        el.btnModeToggle.innerHTML = `<span class="mode-icon">🔒</span><span class="mode-text">View Mode</span>`;
-        el.btnModeToggle.title = "Currently in View Mode. Click to enable Editor Mode (Admin)";
+        el.btnModeToggle.innerHTML = `<span class="mode-text">Manage</span>`;
+        el.btnModeToggle.title = "Show the set-up tabs (Passes, Scanner, Settings)";
       }
       if (["credentials", "discover", "settings"].includes(state.activeTab)) {
         switchTab("live");
@@ -564,14 +565,17 @@
       state.door2Name = data.door_2_name || "Pedestrian Door";
       if (el.labelDoor1) el.labelDoor1.textContent = state.door1Name;
       if (el.labelDoor2) el.labelDoor2.textContent = state.door2Name;
-      if (el.btnQuickUnlock) el.btnQuickUnlock.innerHTML = `🔓 Unlock ${state.door1Name}`;
+      if (el.btnQuickUnlock) el.btnQuickUnlock.innerHTML = `Open ${state.door1Name}`;
 
-      const brandTitle = data.brand === "hikvision" ? "Hikvision ISAPI" : data.brand === "dahua" ? "Dahua VTO" : "Intercom Online";
-      el.intercomBrandBadge.textContent = brandTitle;
-      el.intercomBrandBadge.className = "badge success";
+      const brandTitle = { hikvision: "Hikvision", dahua: "Dahua", generic: "Other brand", smartstation: "Smart station" }[data.brand] || "Door station";
+      const loginOk = data.login_ok !== false;
+      el.intercomBrandBadge.textContent = loginOk ? brandTitle : `${brandTitle} · login failed`;
+      el.intercomBrandBadge.className = loginOk ? "badge success" : "badge warning";
 
-      const devName = data.device_info?.device_name || data.device_info?.model || (hasDoorStations ? state.doorStations[0].name : "Door Station");
-      el.intercomSubTitle.textContent = `${devName} · ${data.host || (hasDoorStations ? state.doorStations[0].host : "")} · Online`;
+      const devName = data.active_station_name || data.device_info?.model || "Door station";
+      el.intercomSubTitle.textContent = loginOk
+        ? `${devName} · ${data.host || ""} · Online`
+        : `${devName} · ${data.host || ""} · Check the station's username and password in Settings`;
 
       updateCallStatus(data.call_status);
     } catch (e) {
@@ -619,9 +623,6 @@
     }
     if (el.btnRefreshFeed) {
       el.btnRefreshFeed.addEventListener("click", refreshFeed);
-    }
-    if (el.btnCopyRtsp) {
-      el.btnCopyRtsp.addEventListener("click", copyRtspUrl);
     }
 
     // Two-Way Audio & Live Intercom Action Bar
@@ -690,17 +691,17 @@
         el.doorLiveImage.src = `api/mjpeg?station_id=${encodeURIComponent(stationId)}&_t=${Date.now()}`;
       }
       if (el.btnToggleStreamMode) {
-        el.btnToggleStreamMode.textContent = "🎥 MJPEG Stream";
+        el.btnToggleStreamMode.textContent = "Quick pictures";
         el.btnToggleStreamMode.classList.add("active");
       }
-      if (el.osdModeBadge) el.osdModeBadge.textContent = "🎥 MJPEG";
+      if (el.osdModeBadge) el.osdModeBadge.textContent = "Video";
     } else {
       state.streamMode = "fast";
       if (el.btnToggleStreamMode) {
-        el.btnToggleStreamMode.textContent = "⚡ Fast Live";
+        el.btnToggleStreamMode.textContent = "Video mode";
         el.btnToggleStreamMode.classList.remove("active");
       }
-      if (el.osdModeBadge) el.osdModeBadge.textContent = "⚡ LIVE";
+      if (el.osdModeBadge) el.osdModeBadge.textContent = "Live";
       startFastLiveLoop();
     }
   }
@@ -716,32 +717,6 @@
     setTimeout(() => {
       if (el.btnRefreshFeed) el.btnRefreshFeed.classList.remove("pulsing");
     }, 1000);
-  }
-
-  function copyRtspUrl() {
-    let rtspUrl = "";
-    const active = state.doorStations.find((d) => d.id === state.activeDoorStationId) || state.doorStations[0];
-    if (active) {
-      const u = active.username || "admin";
-      const p = active.password || "Aj@13579";
-      const h = active.host || "192.168.8.2";
-      const port = active.rtsp_port || 554;
-      rtspUrl = `rtsp://${u}:${p}@${h}:${port}/Streaming/Channels/101`;
-    } else {
-      rtspUrl = "rtsp://admin:Aj@13579@192.168.8.2:554/Streaming/Channels/101";
-    }
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(rtspUrl).then(() => {
-        if (el.btnCopyRtsp) {
-          const orig = el.btnCopyRtsp.textContent;
-          el.btnCopyRtsp.textContent = "Copied! ✓";
-          setTimeout(() => (el.btnCopyRtsp.textContent = orig), 2000);
-        }
-      });
-    } else {
-      prompt("RTSP Video Stream URL:", rtspUrl);
-    }
   }
 
   // ------------------------------------------------------------------ Built-in WebRTC Audio & Two-Way Talk (go2rtc Bridge)
@@ -891,7 +866,9 @@
 
     if (!res.ok) {
       const errText = await res.text();
-      throw new Error(`WebRTC negotiation error (${res.status}): ${errText}`);
+      let msg = "";
+      try { msg = JSON.parse(errText).error || ""; } catch (e) { msg = ""; }
+      throw new Error(msg || `The door station's live view did not start (HTTP ${res.status}).`);
     }
 
     const answerSdp = await res.text();
@@ -917,22 +894,22 @@
       stopWebRtcAudio();
       state.isListening = false;
       if (el.btnLiveListen) el.btnLiveListen.classList.remove("active");
-      if (el.liveListenText) el.liveListenText.textContent = "Listen to Audio";
+      if (el.liveListenText) el.liveListenText.textContent = "Listen";
       addActivityItem("audio", "Audio monitoring stopped.");
     } else {
       try {
-        if (el.liveListenText) el.liveListenText.textContent = "Connecting Audio...";
+        if (el.liveListenText) el.liveListenText.textContent = "Connecting…";
         await startWebRtcAudio(false);
         state.isListening = true;
         if (el.btnLiveListen) el.btnLiveListen.classList.add("active");
-        if (el.liveListenText) el.liveListenText.textContent = "Listening Active (Mute)";
+        if (el.liveListenText) el.liveListenText.textContent = "Stop listening";
         addActivityItem("audio", "Audio monitoring connected: Streaming outdoor station microphone.");
       } catch (err) {
         console.error("Live listen failed:", err);
         state.isListening = false;
         if (el.btnLiveListen) el.btnLiveListen.classList.remove("active");
-        if (el.liveListenText) el.liveListenText.textContent = "Listen to Audio";
-        alert(`Could not start audio stream: ${err.message}`);
+        if (el.liveListenText) el.liveListenText.textContent = "Listen";
+        ajn.toast(`Live audio did not start: ${err.message}`, "danger");
       }
     }
   }
@@ -946,11 +923,11 @@
         el.btnLiveTalk.classList.remove("danger");
         el.btnLiveTalk.classList.add("primary");
       }
-      if (el.liveTalkText) el.liveTalkText.textContent = "Talk to Door";
+      if (el.liveTalkText) el.liveTalkText.textContent = "Talk";
       addActivityItem("audio", "Two-Way Audio broadcast ended.");
     } else {
       try {
-        if (el.liveTalkText) el.liveTalkText.textContent = "Connecting Mic...";
+        if (el.liveTalkText) el.liveTalkText.textContent = "Connecting…";
         await startWebRtcAudio(true);
         state.isTalking = true;
         if (el.btnLiveTalk) {
@@ -958,7 +935,7 @@
           el.btnLiveTalk.classList.remove("primary");
           el.btnLiveTalk.classList.add("danger");
         }
-        if (el.liveTalkText) el.liveTalkText.textContent = "Talking... (Click to Stop)";
+        if (el.liveTalkText) el.liveTalkText.textContent = "Stop talking";
         addActivityItem("audio", "Microphone active: Streaming voice backchannel to door station speaker.");
       } catch (err) {
         console.warn("Could not capture microphone:", err);
@@ -968,15 +945,15 @@
           el.btnLiveTalk.classList.remove("danger");
           el.btnLiveTalk.classList.add("primary");
         }
-        if (el.liveTalkText) el.liveTalkText.textContent = "Talk to Door";
-        if (!err.insecure) alert(`Could not start two-way talk: ${err.message}. Please check microphone permission.`);
+        if (el.liveTalkText) el.liveTalkText.textContent = "Talk";
+        if (!err.insecure) ajn.toast(`Talk did not start: ${err.message}`, "danger");
       }
     }
   }
 
   async function triggerUnlock(doorId, btnElement) {
     if (btnElement) btnElement.classList.add("pulsing");
-    el.doorLockBadge.textContent = "Unlocked";
+    el.doorLockBadge.textContent = "Open";
     el.doorLockBadge.className = "badge danger";
 
     try {
@@ -997,7 +974,7 @@
     } finally {
       setTimeout(() => {
         if (btnElement) btnElement.classList.remove("pulsing");
-        el.doorLockBadge.textContent = "Locked";
+        el.doorLockBadge.textContent = "Closed";
         el.doorLockBadge.className = "badge success";
       }, 3500);
     }
@@ -1096,10 +1073,10 @@
         }
       }
     } else if (ev.event === "door_unlocked") {
-      el.doorLockBadge.textContent = "Unlocked";
+      el.doorLockBadge.textContent = "Open";
       el.doorLockBadge.className = "badge danger";
       setTimeout(() => {
-        el.doorLockBadge.textContent = "Locked";
+        el.doorLockBadge.textContent = "Closed";
         el.doorLockBadge.className = "badge success";
       }, 3500);
       addActivityItem("unlock", `Door Opened: ${ev.name || "Main Gate"}`);
@@ -1112,13 +1089,13 @@
     } else if (ev.event === "card_swiped") {
       const cardNo = ev.card_no || ev.cardNumber || "";
       state.lastDetectedCard = cardNo;
-      addActivityItem("card", `Card Swiped on Outdoor Station: ${cardNo}`);
+      addActivityItem("card", `Card read at the door: ${cardNo}`);
 
       if (el.enrollDetectedBox && cardNo) {
         el.enrollDetectedBox.style.display = "block";
         if (el.detectedCardNo) el.detectedCardNo.textContent = cardNo;
-        if (el.enrollStatusTitle) el.enrollStatusTitle.textContent = "🎉 Card Successfully Read!";
-        if (el.enrollStatusDesc) el.enrollStatusDesc.textContent = `Card #${cardNo} detected by outdoor station! Click 'Use This Card' below to populate it into the guest pass form.`;
+        if (el.enrollStatusTitle) el.enrollStatusTitle.textContent = "Card read";
+        if (el.enrollStatusDesc) el.enrollStatusDesc.textContent = `Card ${cardNo} – press 'Use this card' to put it in the pass.`;
       }
 
       if (el.passCardNo) {
@@ -1129,11 +1106,11 @@
       }
     } else if (ev.event === "card_enroll_started") {
       if (el.hardwareReaderStatus) {
-        el.hardwareReaderStatus.textContent = "Outdoor RFID Reader Learning Mode Active (60s)... Swipe Now!";
+        el.hardwareReaderStatus.textContent = "Hold the card in front of the door station's reader…";
       }
     } else if (ev.event === "card_enroll_stopped") {
       if (el.hardwareReaderStatus) {
-        el.hardwareReaderStatus.textContent = "Outdoor RFID Reader Ready • DS-KV8113 Mifare 13.56MHz Active";
+        el.hardwareReaderStatus.textContent = "Card reader ready";
       }
     } else if (ev.event === "incoming_call") {
       addActivityItem("ring", `Hardware Call to Indoor Monitor (${ev.target || "Indoor Unit"})`);
@@ -1174,7 +1151,7 @@
   function renderVisitors(list) {
     if (!Array.isArray(list) || !list.length) {
       el.visitorsGrid.innerHTML = `
-        <div class="empty-state">
+        <div class="ajn-empty">
           <p>No visitor snapshots recorded yet. When a visitor presses the doorbell, photos will appear here.</p>
         </div>`;
       return;
@@ -1265,61 +1242,31 @@
       const list = (res.ok && res.data && res.data.credentials) || [];
 
       if (!list.length) {
-        el.passesList.innerHTML = `
-          <div class="empty-state">
-            <p>No active passes. Fill out the form above to generate a scannable QR &amp; PIN pass for your guests.</p>
-          </div>
-        `;
+        el.passesList.innerHTML = `<div class="ajn-empty"><strong>No passes yet</strong>Create one with the form.</div>`;
         return;
       }
 
       el.passesList.innerHTML = list.map((item) => {
         const isExpired = item.status === "expired" || (item.valid_to && new Date(item.valid_to) < new Date());
         const isRevoked = item.status === "revoked";
-        let statusBadge = '<span class="badge success">Active</span>';
-        if (isRevoked) {
-          statusBadge = '<span class="badge danger">Revoked</span>';
-        } else if (isExpired) {
-          statusBadge = '<span class="badge neutral">Expired</span>';
-        }
-
+        const badge = isRevoked ? '<span class="ajn-badge danger">Deleted</span>'
+          : isExpired ? '<span class="ajn-badge">Expired</span>'
+          : item.synced_to_terminal ? '<span class="ajn-badge ok">On the door station</span>'
+          : '<span class="ajn-badge warn" title="The door station did not take it - the pass works only here">Not on the door station</span>';
         const doorLabel = item.door_name || (item.door === 2 ? state.door2Name : state.door1Name);
-        const syncBadge = item.synced_to_terminal
-          ? '<span class="small" style="color:var(--success);">✓ Terminal Synced</span>'
-          : '<span class="small" style="color:var(--warning);">Local Pass</span>';
-
+        const codes = [item.pin ? `PIN ${escapeHtml(String(item.pin))}` : "", item.card_no ? `Card ${escapeHtml(String(item.card_no))}` : ""]
+          .filter(Boolean).join(" · ");
         return `
-          <div class="pass-card-item ${isExpired || isRevoked ? 'expired' : ''}">
-            <div class="pass-card-top">
-              <div>
-                <div class="pass-guest-name">${escapeHtml(item.name)}</div>
-                <div class="pass-door-pill">${escapeHtml(doorLabel)}</div>
-              </div>
-              <div>${statusBadge}</div>
+          <div class="ajn-item">
+            <div class="ajn-item-main">
+              <div class="ajn-item-title">${escapeHtml(item.name)}</div>
+              <div class="ajn-item-sub">${escapeHtml(doorLabel)} · ${formatTimeWindow(item.valid_from, item.valid_to)}</div>
+              <div class="ajn-item-sub">${codes}</div>
             </div>
-
-            <div class="pass-pin-badge">
-              <span>PIN: #${item.pin}#</span>
-              <span class="mono small" style="opacity:0.75;">QR: ${item.card_no}</span>
-            </div>
-
-            <div class="pass-validity-meta">
-              <div>${formatTimeWindow(item.valid_from, item.valid_to)}</div>
-              <div>${syncBadge}</div>
-            </div>
-
-            <div class="pass-btn-row">
-              <button class="secondary-btn btn-view-pass" data-id="${item.id}" style="flex:1; padding:6px 10px; font-size:0.78rem;">
-                👁️ View QR Pass
-              </button>
-              ${!isRevoked && !isExpired ? `
-                <button class="secondary-btn btn-revoke-pass" data-id="${item.id}" data-emp="${item.employee_no}" style="padding:6px 10px; font-size:0.78rem; color:var(--danger); border-color:rgba(255,0,85,0.4);">
-                  🗑️ Revoke
-                </button>
-              ` : ''}
-            </div>
-          </div>
-        `;
+            ${badge}
+            <button class="ajn-btn small btn-view-pass" data-id="${item.id}">Show</button>
+            ${!isRevoked && !isExpired ? `<button class="ajn-btn small danger btn-revoke-pass" data-id="${item.id}" data-emp="${item.employee_no}">Delete</button>` : ""}
+          </div>`;
       }).join("");
 
       // Bind card buttons
@@ -1332,7 +1279,7 @@
 
       el.passesList.querySelectorAll(".btn-revoke-pass").forEach((btn) => {
         btn.addEventListener("click", async () => {
-          if (!confirm("Are you sure you want to revoke and delete this credential from the terminal immediately?")) return;
+          if (!(await ajn.confirm("Delete this pass? It stops working on the door station right away.", { ok: "Delete", danger: true }))) return;
           try {
             await fetch("api/credentials/revoke", {
               method: "POST",
@@ -1341,7 +1288,7 @@
             });
             loadCredentials();
           } catch (e) {
-            alert("Revoke failed: " + e.message);
+            ajn.toast("The pass could not be deleted: " + e.message, "danger");
           }
         });
       });
@@ -1469,7 +1416,7 @@
       el.btnSharePass.addEventListener("click", async () => {
         const p = state.activeModalPass;
         if (!p) return;
-        const msg = `⚡ Welcome! Here is your entry pass for ${p.door_name || 'Entrance Gate'}:\n\n🔑 Keypad PIN: #${p.pin}#\n📱 Scannable QR: ${p.card_no}\n⏰ Valid until: ${new Date(p.valid_to).toLocaleString()}\n\nType the PIN code on the keypad or show the QR code to the terminal camera to unlock.`;
+        const msg = `Welcome! Here is your entry pass for ${p.door_name || 'Entrance Gate'}:\n\nKeypad PIN: #${p.pin}#\nQR / card: ${p.card_no}\nValid until: ${new Date(p.valid_to).toLocaleString()}\n\nType the PIN code on the keypad or show the QR code to the terminal camera to unlock.`;
         if (navigator.share) {
           try {
             await navigator.share({ title: "Guest Access Pass", text: msg });
@@ -1486,7 +1433,7 @@
         if (!p) return;
         const msg = `Entrance Gate Access: PIN #${p.pin}# (Valid until ${new Date(p.valid_to).toLocaleString()})`;
         navigator.clipboard.writeText(msg).then(() => {
-          alert("✓ Pass details copied to clipboard!");
+          ajn.toast("Pass details copied", "ok");
         });
       });
     }
@@ -1503,16 +1450,6 @@
     }
     if (el.btnStartCardEnroll) {
       el.btnStartCardEnroll.addEventListener("click", startCardEnrollment);
-    }
-    if (el.btnEnrollFace) {
-      el.btnEnrollFace.addEventListener("click", () => {
-        alert("👤 Face Recognition Enrollment:\n\nFor Hikvision MinMoe terminals (DS-K1T series), biometric face templates are captured in front of the terminal dual-lens camera.\n\nOn the villa door station DS-KV8113, RFID Mifare Card punching and Keypad PIN codes are natively supported.");
-      });
-    }
-    if (el.btnEnrollFingerprint) {
-      el.btnEnrollFingerprint.addEventListener("click", () => {
-        alert("👆 Fingerprint Enrollment:\n\nFor biometric terminals equipped with a fingerprint sensor, place your finger 3 times on the sensor.\n\nOn the villa door station DS-KV8113, RFID Mifare Card punching and Keypad PIN codes are natively supported.");
-      });
     }
     if (el.btnCardEnrollClose) {
       el.btnCardEnrollClose.addEventListener("click", () => stopCardEnrollment(true));
@@ -1563,11 +1500,15 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ station_id: state.activeDoorStationId || undefined }),
       });
-      if (res.ok) {
-        addActivityItem("card", "Outdoor station card reader set to enrollment mode (60s).");
+      if (res.ok && res.data && res.data.ok !== false) {
+        addActivityItem("card", "Waiting for a card on the door station's reader (60 s).");
+      } else {
+        stopCardEnrollment(false);
+        ajn.toast((res.data && res.data.error) || "The door station could not start reading cards.", "danger");
       }
     } catch (e) {
-      console.error("Start card enrollment error:", e);
+      stopCardEnrollment(false);
+      ajn.toast("The door station could not start reading cards.", "danger");
     }
   }
 
@@ -1975,7 +1916,7 @@
 
             <div class="device-card-actions">
               <button class="primary-btn btn-adopt-card" data-ip="${escapeHtml(d.ip)}">
-                ⚡ 1-Click Adopt
+                Add
               </button>
             </div>
           </div>
@@ -2202,6 +2143,7 @@
       if (res.ok && res.data) {
         state.doorStations = Array.isArray(res.data.door_stations) ? res.data.door_stations : [];
         state.indoorStations = Array.isArray(res.data.indoor_stations) ? res.data.indoor_stations : [];
+        renderHwStations();
 
         if (state.doorStations.length > 0 && !state.activeDoorStationId) {
           state.activeDoorStationId = state.doorStations[0].id;
@@ -2231,7 +2173,7 @@
         const isActive = st.id === state.activeDoorStationId;
         return `
           <button class="filter-pill ${isActive ? "active" : ""}" data-id="${escapeHtml(st.id)}">
-            <span>🚪 ${escapeHtml(st.name || st.host)}</span>
+            <span>${escapeHtml(st.name || st.host)}</span>
             <span class="pill-badge">${escapeHtml(st.host)}</span>
           </button>
         `;
@@ -2273,7 +2215,7 @@
     if (el.feedDoorName) el.feedDoorName.textContent = (station.name || "DOOR STATION").toUpperCase();
     if (el.labelDoor1) el.labelDoor1.textContent = station.door_1_name || "Main Gate";
     if (el.labelDoor2) el.labelDoor2.textContent = station.door_2_name || "Pedestrian Door";
-    if (el.btnQuickUnlock) el.btnQuickUnlock.innerHTML = `🔓 Unlock ${station.door_1_name || "Main Gate"}`;
+    if (el.btnQuickUnlock) el.btnQuickUnlock.innerHTML = `Open ${station.door_1_name || "Main Gate"}`;
     if (el.intercomSubTitle) el.intercomSubTitle.textContent = `${station.name} · ${station.host} · Online`;
   }
 
@@ -2303,8 +2245,10 @@
               </div>
             </div>
             <div class="dev-item-actions">
-              <span class="${brandPillClass}">${escapeHtml((d.brand || "auto").toUpperCase())}</span>
+              <span class="${brandPillClass}">${escapeHtml(BRAND_LABEL[d.brand] || (d.brand || "auto").toUpperCase())}</span>
               <span class="badge ${d.online !== false ? "success" : "danger"}">${d.online !== false ? "● Online" : "○ Offline"}</span>
+              ${d.brand === "smartstation" ? `<span class="badge ${d.secured ? "success" : "danger"}">${d.secured ? "Secured" : "Not secured"}</span>
+              <button class="secondary-btn btn-secure-station admin-only" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem;">Secure</button>` : ""}
               <button class="secondary-btn btn-edit-door-station admin-only" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem;">Edit</button>
               <button class="secondary-btn btn-delete-door-station admin-only" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem; color:var(--danger);">Delete</button>
             </div>
@@ -2318,6 +2262,10 @@
         const st = state.doorStations.find((d) => d.id === btn.dataset.id);
         if (st) openManualStationModal("door_station", st);
       });
+    });
+
+    el.configuredDoorStationsList.querySelectorAll(".btn-secure-station").forEach((btn) => {
+      btn.addEventListener("click", () => openSecureModal(btn.dataset.id));
     });
 
     el.configuredDoorStationsList.querySelectorAll(".btn-delete-door-station").forEach((btn) => {
@@ -2384,7 +2332,7 @@
     const isDoor = category === "door_station";
     if (el.manualStationCategory) el.manualStationCategory.value = category;
     if (el.manualStationModalBadge) {
-      el.manualStationModalBadge.textContent = isDoor ? "🚪 Door Station" : "📟 Indoor Display";
+      el.manualStationModalBadge.textContent = isDoor ? "Door station" : "Indoor screen";
     }
     if (el.manualStationDoorsRow) el.manualStationDoorsRow.style.display = isDoor ? "grid" : "none";
     if (el.manualStationRoomRow) el.manualStationRoomRow.style.display = isDoor ? "none" : "block";
@@ -2398,6 +2346,7 @@
       if (el.manualStationHost) el.manualStationHost.value = station.host || "";
       if (el.manualStationBrand) el.manualStationBrand.value = station.brand || "auto";
       GENERIC_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); if (f) f.value = station[key] || ""; });
+      SMART_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); if (f) f.value = station[key] || ""; });
       const tw = document.getElementById("manualStationTwoWay");
       if (tw) tw.checked = station.two_way_audio !== false;
       if (el.manualStationHttpPort) el.manualStationHttpPort.value = station.http_port || 80;
@@ -2428,7 +2377,7 @@
       }
     }
 
-    if (!station) GENERIC_FIELDS.forEach(([id]) => { const f = document.getElementById(id); if (f) f.value = ""; });
+    if (!station) GENERIC_FIELDS.concat(SMART_FIELDS).forEach(([id]) => { const f = document.getElementById(id); if (f) f.value = ""; });
     syncGenericFields();
     if (el.manualStationModal) el.manualStationModal.style.display = "flex";
   }
@@ -2436,9 +2385,51 @@
   // "Other brand" door stations (intercom_generic.py): RTSP + Home Assistant entities
   const GENERIC_FIELDS = [["manualStationRtspUrl", "rtsp_url"], ["manualStationSnapshotUrl", "snapshot_url"], ["manualStationCameraEntity", "camera_entity"], ["manualStationRingEntity", "ring_entity"], ["manualStationDoor1Action", "door_1_action"], ["manualStationDoor2Action", "door_2_action"], ["manualStationAnswerUrl", "answer_url"], ["manualStationHangupUrl", "hangup_url"]];
 
+
+  // "Secure this station" (smart stations): server turns off the open SIP port and checks it
+  let secureStationId = null;
+  function openSecureModal(id) {
+    const st = (state.doorStations || []).find((d) => d.id === id);
+    secureStationId = id;
+    const m = document.getElementById("secureStationModal");
+    document.getElementById("secureStationTitle").textContent = `Secure ${st ? st.name : "station"}`;
+    document.getElementById("secureStationResult").innerHTML = "";
+    document.getElementById("secureMqttUser").value = "";
+    document.getElementById("secureMqttPass").value = "";
+    m.style.display = "flex";
+  }
+  function closeSecureModal() { document.getElementById("secureStationModal").style.display = "none"; }
+  async function runSecure() {
+    const btn = document.getElementById("btnSecureRun");
+    const out = document.getElementById("secureStationResult");
+    btn.disabled = true;
+    out.innerHTML = '<p class="form-hint">Working… this takes up to a minute.</p>';
+    const res = await safeFetchJson("api/stations/secure", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ station_id: secureStationId,
+        mqtt_username: document.getElementById("secureMqttUser").value.trim(),
+        mqtt_password: document.getElementById("secureMqttPass").value }),
+    });
+    btn.disabled = false;
+    document.getElementById("secureMqttPass").value = "";
+    const d = res.data || {};
+    const steps = (d.steps || []).map((s) => `<li class="${s.ok === false ? "bad" : s.ok ? "ok" : ""}">${s.ok === false ? "✕" : s.ok ? "✓" : "•"} ${escapeHtml(s.step)}${s.detail ? ` – <span class="muted">${escapeHtml(s.detail)}</span>` : ""}</li>`).join("");
+    out.innerHTML = (d.error ? `<p class="form-hint" style="color:var(--danger);">${escapeHtml(d.error)}</p>` : "") +
+      (steps ? `<ul class="secure-steps">${steps}</ul>` : "");
+    if (d.ok) {
+      ajn.toast(d.secured ? "Station secured" : "Done with warnings – see the list", d.secured ? "ok" : "warn");
+      await loadConfiguredStations();
+    }
+  }
+  ["btnSecureClose", "btnSecureCancel"].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener("click", closeSecureModal); });
+  { const b = document.getElementById("btnSecureRun"); if (b) b.addEventListener("click", runSecure); }
+
   function syncGenericFields() {
     const isDoor = (el.manualStationCategory && el.manualStationCategory.value) !== "indoor_station";
     const on = isDoor && el.manualStationBrand && el.manualStationBrand.value === "generic";
+    const smart = isDoor && el.manualStationBrand && el.manualStationBrand.value === "smartstation";
+    const sm = document.getElementById("manualStationSmart");
+    if (sm) sm.style.display = smart ? "block" : "none";
     if (el.manualStationGeneric) el.manualStationGeneric.style.display = on ? "block" : "none";
     const rtsp = document.getElementById("manualStationRtspUrl");
     if (rtsp) rtsp.required = on;
@@ -2468,6 +2459,9 @@
     if (cat === "door_station") {
       payload.door_1_name = el.manualStationDoor1.value.trim();
       payload.door_2_name = el.manualStationDoor2.value.trim();
+      if (payload.brand === "smartstation") {
+        SMART_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); payload[key] = f ? f.value.trim() : ""; });
+      }
       if (payload.brand === "generic") {
         GENERIC_FIELDS.forEach(([id, key]) => { const f = document.getElementById(id); payload[key] = f ? f.value.trim() : ""; });
         const tw = document.getElementById("manualStationTwoWay");
@@ -2506,7 +2500,7 @@
 
   async function handleDeleteStation(stationId, category) {
     const isDoor = category === "door_station";
-    if (!confirm(`Are you sure you want to remove this ${isDoor ? "door station" : "indoor display"}?`)) return;
+    if (!(await ajn.confirm(`Remove this ${isDoor ? "door station" : "indoor display"}?`, { ok: "Remove", danger: true }))) return;
 
     const res = await safeFetchJson("api/devices/delete", {
       method: "POST",
@@ -2518,7 +2512,7 @@
       await loadConfiguredStations();
       await checkStatus();
     } else {
-      alert(`Could not remove station: ${res.error || "Unknown error"}`);
+      ajn.toast(`The station could not be removed: ${res.error || "no answer"}`, "danger");
     }
   }
 
@@ -2656,14 +2650,32 @@
       });
     }
 
-    // Hardware Station Dials
-    document.querySelectorAll(".btn-ring-hw").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        dialHardwareStation(btn.dataset.unit || "101");
+    // Indoor screens configured in Settings (UI rules: no invented examples)
+    const hwGrid = document.getElementById("hwStationsGrid");
+    if (hwGrid) {
+      hwGrid.addEventListener("click", (e) => {
+        const btn = e.target.closest(".btn-ring-hw");
+        if (btn) dialHardwareStation(btn.dataset.unit);
       });
-    });
+    }
 
     loadDisplays();
+  }
+
+  function renderHwStations() {
+    const grid = document.getElementById("hwStationsGrid");
+    if (!grid) return;
+    const list = Array.isArray(state.indoorStations) ? state.indoorStations : [];
+    grid.innerHTML = list.length
+      ? list.map((d) => `
+          <div class="ajn-item">
+            <div class="ajn-item-main">
+              <div class="ajn-item-title">${escapeHtml(d.name || "Indoor screen")}</div>
+              <div class="ajn-item-sub">${escapeHtml(d.room || "")}${d.room && d.host ? " · " : ""}${escapeHtml(d.host || "")}</div>
+            </div>
+            <button type="button" class="ajn-btn small btn-ring-hw" data-unit="${escapeHtml(d.id || d.name || "")}">Ring</button>
+          </div>`).join("")
+      : '<div class="ajn-empty">No indoor screens yet. Add them in Settings or with the Scanner.</div>';
   }
 
   function updateSelfStatusDot() {
@@ -3027,9 +3039,9 @@
         body: JSON.stringify({ target: unitNo }),
       });
       const data = res.data || {};
-      alert(`Dialing physical indoor station ${unitNo}... Terminal response: ${res.ok && data.ok ? "Ringing" : "Offline / Ready"}`);
+      ajn.toast(res.ok && data.ok ? `Calling indoor station ${unitNo}…` : `Indoor station ${unitNo} did not answer`, res.ok && data.ok ? "ok" : "warn");
     } catch (e) {
-      alert(`Could not dial hardware station ${unitNo}: ${e.message}`);
+      ajn.toast(`Indoor station ${unitNo} could not be called: ${e.message}`, "danger");
     }
   }
 
