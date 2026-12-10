@@ -2444,7 +2444,7 @@ html.ajn-look .discover-banner { background: linear-gradient(135deg, var(--accen
 .form-check { display: flex; align-items: center; gap: 8px; margin: 6px 0 12px; font-size: 0.85rem; cursor: pointer; }
 .form-check input { width: auto; margin: 0; }
 @media (max-width: 520px) {
-  #manualStationModal .form-grid-2 { grid-template-columns: 1fr; }
+  #manualStationModal .form-grid-2, #secureStationModal .form-grid-2 { grid-template-columns: 1fr; }
 }
 
 /* ================================================================== Kit bridge (UI rules, ajnetweb-ui/docs/07)
@@ -2495,3 +2495,11 @@ body.mode-edit .mode-toggle-btn.ajn-btn { background: var(--ajn-accent-soft); }
 .identity-badge-icon:empty, .broadcast-icon:empty, .hardware-icon:empty, .notice-icon:empty, .audio-icon:empty { display: none; }
 .identity-title, .mini-activity-section h4, .switcher-label, .feed-title { text-transform: none; letter-spacing: 0; }
 .ajn-field > .ajn-btn { align-self: flex-start; }
+
+/* Secure this station: result list */
+.secure-steps { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; font-size: 0.85rem; }
+.secure-steps li.bad { color: var(--danger); }
+.secure-steps li.ok { color: var(--success); }
+.secure-steps .muted { color: var(--text-muted, inherit); opacity: 0.8; }
+.modal-box .form-grid-2 > * { min-width: 0; }
+.modal-box .form-row input, .modal-box .form-row select { max-width: 100%; box-sizing: border-box; }

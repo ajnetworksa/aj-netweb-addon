@@ -11,6 +11,7 @@ def srv(load_addon_module, monkeypatch, tmp_path):
         str(tmp_path / str(p).lstrip("/")) if str(p).startswith("/data") else p, *a, **k))
     m = load_addon_module("ajnetweb_intercom", "server")
     monkeypatch.setattr(os, "makedirs", real)
+    monkeypatch.setattr(m.SmartStationClient, "probe", staticmethod(lambda *a, **k: False))
     return m
 
 
@@ -81,5 +82,37 @@ def test_own_go2rtc_config(srv, tmp_path, monkeypatch):
     monkeypatch.setattr(srv, "HA_CONFIG_DIR", str(tmp_path))
     cfg = srv.go2rtc_config_text()
     assert 'listen: "127.0.0.1:11985"' in cfg and f'password: "{srv._go2rtc["password"]}"' in cfg
-    assert 'srtp:\n  listen: ""' in cfg and 'rtsp:\n  listen: ""' in cfg     # no clash with 8443 / 8554
+    assert 'srtp:\n  listen: ""' in cfg and 'rtsp:\n  listen: "127.0.0.1:18554"' in cfg  # local only, no clash
     assert '"turn:t.example.net:3478?transport=udp"' in cfg and 'credential: "a/b+c="' in cfg
+
+
+def test_secure_smart_station_reports_each_step(srv, monkeypatch):
+    class Client:
+        brand = "smartstation"
+
+        def secure(self, name, account, my_ip, mqtt):
+            assert account["password"] and my_ip == "192.0.2.5" and mqtt == {"username": "door", "password": "mq"}
+            return [{"step": "Sign in to the station", "ok": True, "detail": ""}]
+
+        def guess_entities(self, states, name):
+            return {"door_1_action": "lock.aj_gate_gate"}
+
+    dev = {"id": "door_9", "name": "Gate", "host": "192.0.2.9", "brand": "smartstation"}
+    saved = {}
+    monkeypatch.setattr(srv, "resolve_door_station", lambda sid: (Client(), "smartstation", dev))
+    monkeypatch.setattr(srv.sip_station, "local_ip_towards", lambda h: "192.0.2.5")
+    monkeypatch.setattr(srv.sip_station, "account_for", lambda sid: {"username": "ajn1", "password": "pw"})
+    monkeypatch.setattr(srv.sip_station, "port_open", lambda h, p, timeout=2.0: p == 1883)
+    monkeypatch.setattr(srv.sip_station, "sip_answers_without_password", lambda h, p: p == 15060)
+    monkeypatch.setattr(srv.SIP, "registered", lambda sid: True)
+    monkeypatch.setattr(srv, "ha_ws_command", lambda cmd, **k: [{"entity_id": "lock.aj_gate_gate"}])
+    monkeypatch.setattr(srv, "load_intercom_devices", lambda: {"door_stations": [dict(dev)], "indoor_stations": []})
+    monkeypatch.setattr(srv, "save_intercom_devices", lambda d: saved.update(d))
+    res = srv.secure_smart_station("door_9", "door", "mq")
+    steps = {s["step"]: s for s in res["steps"]}
+    assert res["ok"] and res["secured"] is False                       # 15060 still answers -> warning
+    assert steps["Port 5060 no longer answers calls without a password"]["ok"] is True
+    assert steps["Port 15060 no longer answers calls without a password"]["ok"] is False
+    assert saved["door_stations"][0]["door_1_action"] == "lock.aj_gate_gate"
+    assert "mq" not in repr(res) and "pw" not in repr(res).replace("passwords", "")
+    assert srv.secure_smart_station("door_9", "door", "")["ok"] is False   # half an MQTT login is refused

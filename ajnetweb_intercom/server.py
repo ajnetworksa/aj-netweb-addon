@@ -31,6 +31,8 @@ from intercom_dahua import DahuaIntercomClient
 import intercom_generic
 from intercom_generic import GenericIntercomClient
 from intercom_hikvision import HikvisionIntercomClient
+from intercom_smartstation import SmartStationClient, SmartStationError
+import sip_station
 
 import ajn_license
 import door_call
@@ -381,6 +383,80 @@ class HomeAssistantAdapter:
 HA = HomeAssistantAdapter()
 
 
+def on_sip_ring(station_id: str):
+    """A secured smart station calls the add-on's registrar: same ring as from any other station."""
+    with _state_lock:
+        info = _door_clients.get(station_id) or {}
+    name = (info.get("device") or {}).get("name") or station_id
+    on_door_event({"event": "ring", "station": name, "station_id": station_id, "source": "sip"})
+
+
+def _station_host(station_id: str) -> str:
+    with _state_lock:
+        return ((_door_clients.get(station_id) or {}).get("device") or {}).get("host", "")
+
+
+SIP = sip_station.SipServer(on_ring=lambda sid: on_sip_ring(sid), station_host=lambda sid: _station_host(sid))
+
+
+def secure_smart_station(station_id: str, mqtt_user: str, mqtt_password: str) -> dict:
+    """"Secure this station": steps shown to the installer. Passwords never leave the add-on."""
+    client, brand, dev = resolve_door_station(station_id)
+    if not client or brand != "smartstation" or dev.get("id") != station_id:
+        return {"ok": False, "error": "This button is for smart-station door stations."}
+    host = dev.get("host", "")
+    my_ip = sip_station.local_ip_towards(host)
+    if not my_ip:
+        return {"ok": False, "error": "No route to the door station."}
+    account = sip_station.account_for(station_id)
+    mqtt = {}
+    if mqtt_user and mqtt_password:
+        mqtt = {"username": mqtt_user, "password": mqtt_password}
+    elif mqtt_user or mqtt_password:
+        return {"ok": False, "error": "Enter both the MQTT user name and its password (or neither)."}
+    steps = []
+    if mqtt and not sip_station.port_open(my_ip, 1883):
+        steps.append({"step": "MQTT broker", "ok": False,
+                      "detail": f"nothing answers on {my_ip}:1883 - install and start the Mosquitto broker add-on"})
+    steps += client.secure(dev.get("name") or "Door", account, my_ip, mqtt)
+    if any(st["ok"] is False and st["step"].startswith("Sign in") for st in steps):
+        return {"ok": False, "steps": steps}
+    deadline = time.time() + 25
+    while time.time() < deadline and not SIP.registered(station_id):
+        time.sleep(1)
+    steps.append({"step": "Station signed in to this add-on (SIP with password)", "ok": SIP.registered(station_id),
+                  "detail": "" if SIP.registered(station_id) else
+                  f"not yet - the station must reach TCP {sip_station.SIP_PORT} on {my_ip}; see the log"})
+    for port in (5060, 15060):
+        hole = sip_station.sip_answers_without_password(host, port)
+        steps.append({"step": f"Port {port} no longer answers calls without a password", "ok": not hole,
+                      "detail": "still answers - block it on the router / VLAN (see Documentation)" if hole else ""})
+    if sip_station.port_open(host, 8189):
+        steps.append({"step": "Vendor app port 8189", "ok": None,
+                      "detail": "open on the LAN - it may open the door without a password; block it on the "
+                                "router / VLAN (only the panels' vendor app needs it)"})
+    found = {}
+    states = ha_ws_command("get_states") or []
+    if states:
+        found = client.guess_entities(states, dev.get("name") or "Door")
+    if found:
+        data = load_intercom_devices()
+        for d in data["door_stations"]:
+            if d.get("id") == station_id:
+                for k, v in found.items():
+                    if not d.get(k):
+                        d[k] = v
+        save_intercom_devices(data)
+        steps.append({"step": "Home Assistant entities found", "ok": True, "detail": ", ".join(found.values())})
+    elif mqtt:
+        steps.append({"step": "Home Assistant entities", "ok": None,
+                      "detail": "not created yet - press the button again in a minute, or pick them in the "
+                                "station's settings"})
+    ok = all(st["ok"] is not False for st in steps)
+    log.info("Secure station %s: %s", dev.get("name"), "done" if ok else "with warnings")
+    return {"ok": True, "secured": ok, "steps": steps}
+
+
 def verify_ha_token(token: str):
     """Ask Home Assistant whose token this is: {"id", "name", "is_admin"} or None. The token is not kept."""
     info = _supervisor_json("/core/info") or {}
@@ -500,6 +576,7 @@ GO2RTC_API_PORT = 11985
 GO2RTC_WEBRTC_PORT = 18556
 GO2RTC_CONFIG = "/tmp/ajn-go2rtc.yaml"
 GO2RTC_FALLBACK_PORTS = (1984, 11984)
+GO2RTC_RTSP_LOCAL = "127.0.0.1:18554"   # local only: smart stations publish their SIP media here (exec {output})
 _go2rtc = {"proc": None, "user": "ajn", "password": secrets.token_urlsafe(24), "started": False}
 
 
@@ -537,7 +614,7 @@ def go2rtc_config_text() -> str:
         f'  listen: "127.0.0.1:{GO2RTC_API_PORT}"',
         f"  username: {_yaml_str(_go2rtc['user'])}",
         f"  password: {_yaml_str(_go2rtc['password'])}",
-        "rtsp:", '  listen: ""',
+        "rtsp:", f'  listen: "{GO2RTC_RTSP_LOCAL}"',
         "srtp:", '  listen: ""',          # default :8443 would collide with local HTTPS (Remote Access)
         "rtmp:", '  listen: ""',
         "webrtc:", f'  listen: ":{GO2RTC_WEBRTC_PORT}"', "  ice_servers:",
@@ -604,7 +681,10 @@ def ensure_go2rtc_stream(base, dev: dict, client, brand: str) -> str:
     """Register (or refresh) a go2rtc stream for a door station; returns its name."""
     import urllib.request
     name = "ajn_" + "".join(ch if ch.isalnum() else "_" for ch in (dev.get("id") or "door"))
-    sources = [client.get_rtsp_url()]
+    if hasattr(client, "go2rtc_sources"):
+        sources = client.go2rtc_sources()            # smart station: SIP call through the add-on
+    else:
+        sources = [client.get_rtsp_url()]
     if brand == "generic" and not client.can_talk():
         sources = [sources[0] + "#backchannel=0"]
     if brand == "hikvision":
@@ -705,6 +785,8 @@ def _connect_door_station(dev: dict):
 
     if brand == "generic":
         return GenericIntercomClient(dev, ha=HA), "generic"
+    if brand == "smartstation":
+        return SmartStationClient(dev, ha=HA, sip=SIP), "smartstation"
     if brand == "hikvision":
         client = HikvisionIntercomClient(host, http_port, rtsp_port, user, pwd)
         detected_brand = "hikvision"
@@ -725,6 +807,9 @@ def _connect_door_station(dev: dict):
         # also fails when only the password is wrong, and must not turn the station into a "Dahua".
         hint = f"{dev.get('model', '')} {dev.get('name', '')}".upper()
         looks_hik = "HIKVISION" in hint or bool(re.search(r"\bDS-?K", hint))
+        if not client and not looks_hik and SmartStationClient.probe(host, http_port):
+            dev["brand"] = "smartstation"          # remembered once saved; no RTSP, SIP through the add-on
+            return SmartStationClient(dev, ha=HA, sip=SIP), "smartstation"
         if not client and not looks_hik:
             try:
                 dh = DahuaIntercomClient(host, http_port, rtsp_port, user, pwd, timeout=3)
@@ -1455,6 +1540,8 @@ def station_listen(station_id: str, client, brand: str, dev: dict):
                 client.listen_event_manager(callback)
             elif brand == "generic" and dev.get("ring_entity"):
                 client.listen_ring(callback)
+            elif brand == "smartstation":
+                client.listen_ring(callback)             # SIP rings arrive through on_sip_ring
             else:
                 time.sleep(30)
                 continue
@@ -1853,6 +1940,8 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                         "online": d.get("id") in _door_clients,
                         "door_1_name": d.get("door_1_name", "Door 1"),
                         "door_2_name": d.get("door_2_name", "Door 2"),
+                        # smart stations: signed in to the add-on's SIP registrar (= secured, live view works)
+                        "secured": SIP.registered(d.get("id")) if d.get("brand") == "smartstation" else None,
                     }
                     for d in doors
                 ],
@@ -1869,6 +1958,8 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                     if "password" in c:
                         c["password"] = "••••••••" if c["password"] else ""
                     c["online"] = c.get("id") in _door_clients
+                    if c.get("brand") == "smartstation":
+                        c["secured"] = SIP.registered(c.get("id"))
                     safe_doors.append(c)
 
                 safe_indoors = []
@@ -2431,6 +2522,12 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             })
             return
 
+        if path == "/api/stations/secure":
+            res = secure_smart_station(str(payload.get("station_id") or ""), str(payload.get("mqtt_username") or ""),
+                                       str(payload.get("mqtt_password") or ""))
+            self._send_json(res, status=200 if res.get("ok") or res.get("steps") else 400)
+            return
+
         # ---------------------------------------------------------------- Hardware Card & Biometric Enrollment
         if path == "/api/credentials/card/enroll/start":
             global _card_enroll_active
@@ -2515,11 +2612,15 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             if generic and generic["password"] and not pwd:
                 pwd = generic["password"]                  # password written inside an address: kept here only
 
+            brand_in = str(payload.get("brand", "auto")).lower()
+            if brand_in not in ("auto", "hikvision", "dahua", "generic", "smartstation"):
+                self._send_json({"ok": False, "error": "Unknown brand"}, status=400)
+                return
             updated = {
                 "id": existing["id"] if existing else dev_id,
                 "name": payload.get("name") or (f"Station {host}"),
                 "host": host,
-                "brand": payload.get("brand", "auto").lower(),
+                "brand": brand_in,
                 "http_port": int(payload.get("http_port", 80) or 80),
                 "rtsp_port": int(payload.get("rtsp_port", 554) or 554),
                 "username": payload.get("username", "admin").strip(),
@@ -2530,6 +2631,17 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                 updated.update(generic["fields"])
                 if generic["username"] and not payload.get("username"):
                     updated["username"] = generic["username"]
+            if brand_in == "smartstation" and existing:
+                # entities found by "Secure this station" (or chosen by hand) survive an edit
+                for key in ("door_1_action", "ring_entity", "camera_entity"):
+                    updated[key] = str(payload.get(key) or existing.get(key) or "").strip()
+            if brand_in == "smartstation":
+                for key in ("door_1_action", "ring_entity", "camera_entity"):
+                    val = updated.get(key) or str(payload.get(key) or "").strip()
+                    if val and not intercom_generic.ENTITY_RE.match(val):
+                        self._send_json({"ok": False, "error": f"{key}: not an entity id"}, status=400)
+                        return
+                    updated[key] = val
             if cat == "door_station":
                 updated["door_1_name"] = payload.get("door_1_name", "Main Gate")
                 updated["door_2_name"] = payload.get("door_2_name", "Pedestrian Door")
@@ -2557,6 +2669,7 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                 data["indoor_stations"] = [d for d in data["indoor_stations"] if d.get("id") != dev_id]
             else:
                 data["door_stations"] = [d for d in data["door_stations"] if d.get("id") != dev_id]
+                sip_station.forget_account(dev_id)
             save_intercom_devices(data)
             self._send_json({"ok": True, "message": f"Device {dev_id} removed"})
             return
@@ -2707,6 +2820,8 @@ def main():
     start_credential_pruner()
     threading.Thread(target=doorbell_startup, daemon=True, name="doorbell-setup").start()
     threading.Thread(target=go2rtc_supervisor, daemon=True, name="go2rtc").start()
+    threading.Thread(target=SIP.serve, daemon=True, name="sip-registrar").start()
+    threading.Thread(target=SIP.serve_relay, daemon=True, name="sip-relay").start()
 
     # Ingress always connects to this exact port, so falling back to another port would only
     # hide the problem. Fail loudly instead (another host-network add-on is using it).

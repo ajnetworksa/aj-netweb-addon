@@ -797,6 +797,42 @@
   </div>
 
   <!-- Manual Station Modal -->
+  <div id="secureStationModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-badge">Security</span>
+          <h3 id="secureStationTitle">Secure this station</h3>
+        </div>
+        <button type="button" id="btnSecureClose" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body adopt-form">
+      <p class="form-hint">This turns off the station's SIP port that answers anyone, turns off its built-in phone
+        server and connects it to this add-on with a new random password. Then it checks that the open port no longer
+        answers. Your router or a separate network for door stations is still the strongest protection – see the
+        Documentation tab.</p>
+      <p class="form-hint">MQTT login for the station (to open the door and get events in Home Assistant): create a
+        Home Assistant user for it (not an administrator) – the Mosquitto broker accepts Home Assistant users.
+        It is sent to the station only and not shown again.</p>
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label for="secureMqttUser">MQTT user name</label>
+          <input type="text" id="secureMqttUser" autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="secureMqttPass">MQTT password</label>
+          <input type="password" id="secureMqttPass" autocomplete="new-password" />
+        </div>
+      </div>
+      <div id="secureStationResult"></div>
+      <div class="modal-actions">
+        <button type="button" id="btnSecureCancel" class="secondary-btn">Close</button>
+        <button type="button" id="btnSecureRun" class="primary-btn">Secure now</button>
+      </div>
+      </div>
+    </div>
+  </div>
+
   <div id="manualStationModal" class="modal-backdrop" style="display:none;">
     <div class="modal-box">
       <div class="modal-header">
@@ -825,6 +861,7 @@
                 <option value="auto">Auto-Detect</option>
                 <option value="hikvision">Hikvision (ISAPI)</option>
                 <option value="dahua">Dahua / Amcrest (CGI)</option>
+                <option value="smartstation">Smart station (face terminal, SIP)</option>
                 <option value="generic">Other brand (RTSP + Home Assistant)</option>
               </select>
             </div>
@@ -865,6 +902,21 @@
             <div class="form-row">
               <label for="manualStationDoor2">Door 2 Label</label>
               <input type="text" id="manualStationDoor2" value="Pedestrian Door" />
+            </div>
+          </div>
+          <div id="manualStationSmart" style="display:none;">
+            <p class="form-hint">Face terminals with the vendor's web page (port 80) and SIP video. Username and password
+              are the station's web login. After saving, press <b>Secure</b> next to the station: it turns off the
+              SIP port that answers anyone and connects the station to this add-on with its own password.</p>
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label for="manualStationSmartDoor">Open the door with (HA entity)</label>
+                <input type="text" id="manualStationSmartDoor" placeholder="filled in by Secure (lock.… or button.…)" />
+              </div>
+              <div class="form-row">
+                <label for="manualStationSmartRing">Ring also from (HA entity, optional)</label>
+                <input type="text" id="manualStationSmartRing" placeholder="event.… from the station's MQTT" />
+              </div>
             </div>
           </div>
           <div id="manualStationGeneric" style="display:none;">

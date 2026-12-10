@@ -1,12 +1,17 @@
 # AJ Netweb Intercom & Door Station Studio for Home Assistant
 
-Video intercom and door station page for Home Assistant: Hikvision, Dahua and any door station with RTSP. Live picture and two-way talk, open the doors, doorbell alerts on phones and wall panels, guest passes (PIN, card, QR) and calls between rooms.
+Video intercom and door station page for Home Assistant: Hikvision, Dahua, smart-station face terminals (SIP) and any door station with RTSP. Live picture and two-way talk, open the doors, doorbell alerts on phones and wall panels, guest passes (PIN, card, QR) and calls between rooms.
 
 ![Door Station](https://raw.githubusercontent.com/ajnetworksa/aj-netweb-addon/main/ajnetweb_intercom/icon.png)
 
 ## Features
 
 - **Every brand**: Hikvision Villa & Modular Video Intercoms (ISAPI), Dahua / Amcrest VTO Door Stations (CGI/RPC), and any other door station with RTSP (*Other brand*: ring from a Home Assistant entity, doors via an entity or HTTP, talk over the RTSP back-channel).
+- **Smart stations (face terminals with SIP, no RTSP)**: live picture, talk, ring and door through the add-on, with
+  a **Secure** button that turns off the station's SIP port that answers anyone and connects it to the add-on with
+  its own random password. Needs the Mosquitto broker for opening the door from Home Assistant. Allow TCP **5070**
+  and UDP **41000–41099** from the door stations to Home Assistant (see Documentation).
+- **Any number of door stations**: each rings, streams and opens its doors on its own.
 - **📟 AJ wall panels**: ring popup, answer and talk, open doors and room-to-room calls on AJ Panel wall panels, each panel with its own Home Assistant login and the rights set in Room & Guest Pass.
 - **Last visitors**: the newest visitor photos for the dashboard and wall panels.
 - **Manage / Done**: set-up tabs (Passes, Scanner, Settings) only after pressing Manage – safe on wall tablets and family phones.

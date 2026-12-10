@@ -1,5 +1,18 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.12.0 - Smart stations (SIP face terminals) with a Secure button
+- New brand **Smart station** (face terminals with SIP and no RTSP, vendor software H26B…7551000), found by
+  auto-detect too. Live picture, talk, ring and door work through the add-on; any number of stations.
+- **Secure** button per station: random SIP password per station (kept in the add-on only), the station's Home
+  Assistant service registers to the add-on (TCP 5070) and to your MQTT broker, the old SIP client on port 5060
+  (video and audio for anyone, no password) and the built-in phone server are switched off, then the add-on checks
+  that 5060/15060 no longer answer and warns about the vendor port 8189. Lock and doorbell entities are found
+  automatically.
+- go2rtc's RTSP listener is on 127.0.0.1:18554 (local only) for the smart-station calls.
+- New ports: TCP 5070 (SIP from door stations), UDP 41000–41099 (call media). Documentation: network rules for
+  door stations and troubleshooting.
+- **Needs an on-site test** on the first station (the station was offline while this was built).
+
 ## 1.11.0 - Talk-back works again, right brand, card reading
 - **Fixed: live audio and talk-back** ("WebRTC negotiation error (503) … needs go2rtc"). Home Assistant's built-in
   go2rtc no longer offers its API to add-ons (since its 2026 security update), so the add-on now brings its own
