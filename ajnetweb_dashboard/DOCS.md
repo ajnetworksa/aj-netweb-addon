@@ -64,6 +64,36 @@ which runs a mode's actions whenever the mode changes. The scripts get the Alexa
 "Alexa, turn on Away mode" works once Alexa has found the new devices. These items are managed by the Studio:
 change them there, not in Home Assistant's editors. Apply again after adding devices.
 
+## Links – a switch controls a light
+
+Studio → **Links** → **Add a link**:
+
+| Field | What to choose |
+|---|---|
+| Switch or button | the wall switch (`switch.*`, `light.*`, `input_boolean.*`, `binary_sensor.*`) or the button / scene switch (`event.*`) |
+| Lights and devices it controls | one or more lights (dimmers), switches, fans, covers |
+| How it works | *Switch on = light on, switch off = light off* · *Each press switches the light on or off* · *Button: press = on/off, hold = dim, double = full* (only for `event.*` buttons) |
+| Button number | multi-button switches send `1_single`, `2_hold` …: enter `1` to use only button 1 |
+| Keep the switch in step | the switch follows when the light is changed from the app, the dashboard or by voice |
+
+Each link is saved as the Home Assistant automation **AJ Netweb link - &lt;name&gt;** (`automation.ajnetweb_link_…`).
+Change links only in the Studio: edits made in Home Assistant's automation editor are replaced at the next save.
+
+**A device was replaced:** *Replace a device* → old one, new one → **Replace in all links**. (Alternatively give the new
+entity the old entity id in Home Assistant – then nothing needs to change.)
+
+**Zigbee2MQTT direct binding:** **Bind (Zigbee)** sends Zigbee2MQTT a bind request from the switch to each light
+(`genOnOff`, `genLevelCtrl`). The switch then controls the dimmer by itself, also when Home Assistant is down. Battery
+switches must be woken (press a button) right before. Check the result in Zigbee2MQTT → the switch → *Bind*. Many Tuya
+scene switches cannot bind – keep the Home Assistant link for those.
+
+| Links shows | What to do |
+|---|---|
+| *missing: light.x* | the device is gone from Home Assistant – use *Replace a device* |
+| *automation not found – save again* | open the link and press **Save link** |
+| ✕ *HTTP 400* when saving | `automation: !include automations.yaml` must be in `configuration.yaml` |
+| *the switch is not a Zigbee2MQTT device* | binding works only between Zigbee2MQTT devices; the HA link still works |
+
 ## Live dashboard (strategy)
 
 Since 3.0 the deployed dashboard only contains `strategy: {type: custom:ajnetweb, ...options}`.

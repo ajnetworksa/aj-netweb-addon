@@ -35,6 +35,7 @@
       <button class="tab" data-tab="layout" role="tab">Layout</button>
       <button class="tab" data-tab="rooms" role="tab">Rooms &amp; Devices</button>
       <button class="tab" data-tab="modes" role="tab">House modes</button>
+      <button class="tab" data-tab="links" role="tab">Links</button>
       <button class="tab" data-tab="alarm" role="tab">Alarm</button>
       <button class="tab" data-tab="panels" role="tab">Wall panels</button>
       <button class="tab" data-tab="music" role="tab">Music</button>
@@ -236,6 +237,74 @@
       </section>
 
       <!-- HOUSE MODES -->
+      <section class="panel" id="tab-links">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Links – a switch controls a light</h2>
+              <p class="desc">Pick a wall switch or button and the light (dimmer) it should control. Each link becomes one
+                Home Assistant automation <i>AJ Netweb link - …</i>, so it works without this page. Any brand: Zigbee2MQTT,
+                ZHA, Tuya, Wi-Fi.</p>
+            </div>
+            <div class="head-actions"><button id="btnLinkNew" class="btn primary">Add a link</button></div>
+          </div>
+          <div id="linksList" class="links-list muted">Loading…</div>
+          <div id="linksResult"></div>
+        </div>
+        <div class="card" id="linkEditor" hidden>
+          <h2 id="linkEditorTitle">New link</h2>
+          <div class="grid2">
+            <label>Name<input type="text" id="lkName" maxlength="60" placeholder="Living room – door switch"></label>
+            <label>Switch or button (controls)<select id="lkSource"></select></label>
+          </div>
+          <label>Lights and devices it controls</label>
+          <div class="lk-targets" id="lkTargets"></div>
+          <div class="grid2">
+            <label>Add<select id="lkTargetAdd"></select></label>
+            <label>How it works<select id="lkMode">
+              <option value="follow">Switch on = light on, switch off = light off</option>
+              <option value="toggle">Each press switches the light on or off</option>
+              <option value="remote">Button: press = on/off, hold = dim, double = full</option>
+            </select></label>
+          </div>
+          <div class="grid2" id="lkRemoteRow">
+            <label>Button number (multi-button switches, optional)<input type="text" id="lkButton" maxlength="20" placeholder="e.g. 1 or left"></label>
+            <label>Dim step (%)<input type="number" id="lkStep" min="5" max="50" value="20"></label>
+          </div>
+          <p class="muted" id="lkEvents"></p>
+          <div class="toggles">
+            <label class="switch" id="lkSyncRow"><input type="checkbox" id="lkSync"><span></span>Keep the switch in step when the light is changed from the app or by voice</label>
+            <label class="switch"><input type="checkbox" id="lkEnabled" checked><span></span>Link on</label>
+          </div>
+          <div class="head-actions">
+            <button id="btnLinkCancel" class="btn">Cancel</button>
+            <button id="btnLinkSave" class="btn primary">Save link</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Replace a device</h2>
+          <p class="desc">A switch or dimmer was changed? Pick the old one and the new one – every link that used the old
+            one now uses the new one.</p>
+          <div class="grid2">
+            <label>Old device<select id="lkOld"></select></label>
+            <label>New device<select id="lkNew"></select></label>
+          </div>
+          <div class="head-actions"><button id="btnLinkReplace" class="btn">Replace in all links</button></div>
+        </div>
+        <div class="card">
+          <h2>Good to know</h2>
+          <ul class="steps">
+            <li><b>Zigbee2MQTT, both devices Zigbee:</b> <i>Bind</i> next to a link lets the switch talk to the dimmer
+              directly – it keeps working when Home Assistant is down. Not every switch supports it (most Tuya scene
+              switches do not); the Home Assistant link always works. Zigbee2MQTT base topic:
+              <input type="text" id="lkZ2mTopic" maxlength="60" style="max-width:180px"></li>
+            <li>Smart relays used as switches: wire the relay output to nothing (or to the lamp's power, always on) and
+              choose <i>Switch on = light on</i> with <i>Keep the switch in step</i>.</li>
+            <li>A link shows <b>missing</b> when one of its devices is gone from Home Assistant – use <i>Replace a device</i>.</li>
+          </ul>
+        </div>
+      </section>
+
       <section class="panel" id="tab-modes">
         <div class="card">
           <div class="card-head">

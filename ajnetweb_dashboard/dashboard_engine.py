@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional
 
 import alarm
 import house_modes
+import links as links_mod
 import scenes
 import water
 import wall_panels
@@ -35,7 +36,7 @@ MIN_HA_VERSION = "2024.11"
 
 log = logging.getLogger("dashboard.engine")
 
-ADDON_VERSION = os.environ.get("ADDON_VERSION", "3.21.0")
+ADDON_VERSION = os.environ.get("ADDON_VERSION", "3.22.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCAL_CARD_SUITE = os.path.join(BASE_DIR, "www", "ajnetweb-card-suite.js")
 LOCAL_BLUEPRINTS_DIR = os.path.join(BASE_DIR, "blueprints")
@@ -73,6 +74,8 @@ DEFAULT_PROJECT = {
     "show_in_sidebar": True,
     "require_admin": False,
     "default_for_all": False,  # make this the default dashboard for every user (HA 2025.12+ system default)
+    "links": [],               # Studio "Links" tab: switch -> dimmer links (one HA automation each)
+    "zigbee_base_topic": "zigbee2mqtt",
     "room_tap": "popup",
     "header_image": "",
     "navbar": True,
@@ -195,8 +198,11 @@ class DashboardEngine:
             log.warning("project.json unreadable (%s) - using defaults", e)
             return seed
 
-    def save_project(self, changes: Dict[str, Any]) -> Dict[str, Any]:
-        project = _merge(self.load_project(), changes or {})
+    def save_project(self, changes: Dict[str, Any], allow_links: bool = False) -> Dict[str, Any]:
+        changes = dict(changes or {})
+        if not allow_links:
+            changes.pop("links", None)   # only the Links tab writes links (its automations must match them)
+        project = _merge(self.load_project(), changes)
         project["url_path"] = normalize_url_path(project.get("url_path"))
         # lists are replaced, not merged
         for key in ("excluded_entities", "favorites", "room_order", "cameras", "top_cards", "insights"):
@@ -583,6 +589,96 @@ class DashboardEngine:
         if model.get("errors"):
             return {"ok": False, "error": "; ".join(model["errors"]), "steps": []}
         return alarm.apply(self.client, cfg, model, self.config_dir)
+
+    # ------------------------------------------------------------------ links (switch -> dimmer)
+    def links_info(self) -> Dict[str, Any]:
+        """Saved links + everything that can be a source or a target, with names, for the Studio pickers."""
+        project = self.load_project()
+        states = (self.client.rest_get("/core/api/states", []) or []) if self.client.connected else []
+        entities = []
+        live = {}
+        for st in states:
+            eid = str(st.get("entity_id", ""))
+            dom = eid.split(".")[0]
+            attrs = st.get("attributes") or {}
+            if dom == "automation" and str(attrs.get("id", "")).startswith(links_mod.AUTOMATION_PREFIX):
+                live[attrs["id"]] = st.get("state")
+            if dom in links_mod.SOURCE_DOMAINS or dom in links_mod.TARGET_DOMAINS:
+                entities.append({"entity_id": eid, "name": attrs.get("friendly_name") or eid, "domain": dom,
+                                 "source": dom in links_mod.SOURCE_DOMAINS, "target": dom in links_mod.TARGET_DOMAINS,
+                                 "dimmable": dom == "light" and any(m not in ("onoff", "unknown") for m in
+                                                                    attrs.get("supported_color_modes") or []),
+                                 "event_types": (attrs.get("event_types") or [])[:30] if dom == "event" else [],
+                                 "state": st.get("state")})
+        entities.sort(key=lambda e: str(e["name"]).lower())
+        known = {e["entity_id"] for e in entities}
+        out = []
+        for lk in project.get("links") or []:
+            missing = [e for e in [lk["source"], *lk["targets"]] if known and e not in known]
+            out.append(dict(lk, automation=f"automation.{links_mod.automation_id(lk)}",
+                            active=live.get(links_mod.automation_id(lk)), missing=missing))
+        return {"ok": True, "links": out, "entities": entities,
+                "zigbee_base_topic": project.get("zigbee_base_topic") or "zigbee2mqtt"}
+
+    def save_links(self, raw_links: Any) -> Dict[str, Any]:
+        """Validate, store and write one automation per link; remove automations of deleted links."""
+        project = self.load_project()
+        old = {lk["id"]: lk for lk in project.get("links") or []}
+        new, err = links_mod.clean(raw_links)
+        if err:
+            return {"ok": False, "error": err}
+        steps = []
+        for lk in new:
+            conf = links_mod.automation(lk)
+            if not lk["enabled"]:
+                conf["triggers"] = []          # kept, but does nothing (switch it on again in the Studio)
+            status, body = self.client.rest("POST", f"/core/api/config/automation/config/{conf['id']}", conf)
+            steps.append({"step": lk["name"], "ok": status == 200,
+                          "detail": f"automation.{conf['id']}" if status == 200 else f"HTTP {status} {body}"})
+        for lid in set(old) - {lk["id"] for lk in new}:
+            status, _ = self.client.rest("DELETE", f"/core/api/config/automation/config/"
+                                                   f"{links_mod.AUTOMATION_PREFIX}{lid}")
+            steps.append({"step": f"Removed: {old[lid].get('name', lid)}", "ok": status in (200, 404), "detail": ""})
+        ok = all(st["ok"] for st in steps)
+        if not ok and any("HTTP 400" in (st["detail"] or "") for st in steps):
+            steps.append({"step": "Automations", "ok": False,
+                          "detail": "Is `automation: !include automations.yaml` in configuration.yaml?"})
+        self.save_project({"links": new}, allow_links=True)
+        return {"ok": ok, "steps": steps, "links": new}
+
+    def replace_in_links(self, old: str, new: str) -> Dict[str, Any]:
+        if not (links_mod.ENTITY_RE.match(old or "") and links_mod.ENTITY_RE.match(new or "")) or old == new:
+            return {"ok": False, "error": "choose the old and the new device"}
+        if old.split(".")[0] != new.split(".")[0]:
+            return {"ok": False, "error": "old and new must be the same kind (light for light, switch for switch)"}
+        project = self.load_project()
+        updated, changed = links_mod.replace_entity(project.get("links") or [], old, new)
+        if not changed:
+            return {"ok": False, "error": f"no link uses {old}"}
+        res = self.save_links(updated)
+        res["changed"] = changed
+        return res
+
+    def zigbee_bind(self, link_id: str, unbind: bool = False) -> Dict[str, Any]:
+        project = self.load_project()
+        link = next((lk for lk in project.get("links") or [] if lk["id"] == link_id), None)
+        if not link:
+            return {"ok": False, "error": "link not found"}
+        try:
+            with self.client.session() as s:
+                ents = s.call("config/entity_registry/list") or []
+                devs = s.call("config/device_registry/list") or []
+                reqs, err = links_mod.bind_requests(link, ents, devs,
+                                                    project.get("zigbee_base_topic") or "zigbee2mqtt", unbind)
+                if err:
+                    return {"ok": False, "error": err}
+                for r in reqs:
+                    s.call("call_service", domain="mqtt", service="publish", service_data=r)
+        except HAError as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True, "sent": len(reqs),
+                "message": f"{'Unbind' if unbind else 'Bind'} request sent to Zigbee2MQTT for {len(reqs)} device(s). "
+                           "Check Zigbee2MQTT → the switch → Bind (battery switches: press a button to wake them)."}
 
     # ------------------------------------------------------------------ wall panels (QR codes + Fully Kiosk profile)
     def _ha_address(self) -> str:

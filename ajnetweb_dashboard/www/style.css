@@ -275,3 +275,15 @@ dialog.small { width: min(560px, 94vw); }
 .provider p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .provider p.acc { color: var(--text); }
 .checks .step-act { margin-top: 6px; }
+
+/* Links tab */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin: 12px 0; }
+.grid2 > * { min-width: 0; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+.links-list { display: grid; gap: 8px; margin-top: 12px; }
+.lk-targets { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; min-height: 28px; }
+.lk-targets .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; }
+.lk-targets .chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 0; }
+.row-item .lk-what { color: var(--text-2); font-size: 12px; margin-top: 2px; }
+.row-item .lk-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.chip.warn { background: rgba(214, 69, 69, .15); color: #d64545; }
