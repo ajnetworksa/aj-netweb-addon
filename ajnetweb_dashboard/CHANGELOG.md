@@ -1,5 +1,17 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.22.0 - Links: a switch controls a dimmer, replace a device in one step
+- New Studio tab **Links**: pick a wall switch or button and the lights (dimmers) it controls, choose how it works –
+  *switch on/off = light on/off* (optionally kept in step when the light is changed from the app or by voice),
+  *each press = on/off*, or for buttons and scene switches (`event.*` of Zigbee2MQTT, ZHA, Tuya …) *press = on/off,
+  hold = dim, double = full* with an optional button number for multi-button switches.
+- Each link is one normal Home Assistant automation (`automation.ajnetweb_link_…`, "AJ Netweb link - …"), so it works
+  without the Studio; deleting a link removes its automation.
+- **Replace a device**: choose the old and the new switch or dimmer – every link is moved to the new one.
+- **Bind (Zigbee)**: for two Zigbee2MQTT devices, asks Zigbee2MQTT to bind the switch to the dimmer directly (works
+  when Home Assistant is down, if the switch supports it). Base topic set in the tab (default `zigbee2mqtt`).
+- Links show *missing* when a device is gone from Home Assistant. Other tabs never overwrite the saved links.
+
 ## 3.21.0 - Deploy you can see: Open button, sidebar check, default for everyone
 - **Deploy said "deployed" but no dashboard appeared in the sidebar.** Deploy now reads back from Home Assistant whether
   the dashboard is really listed and shows ✕ with what to do when it is not. On an existing dashboard the sidebar
