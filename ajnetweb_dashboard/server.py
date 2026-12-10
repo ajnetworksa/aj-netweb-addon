@@ -94,6 +94,7 @@ class DashboardRequestHandler(SimpleHTTPRequestHandler):
             "/api/house_modes": engine.house_modes_info,
             "/api/wall_panels": lambda: engine.wall_panels_info(self._query().get("base")),
             "/api/alarm": engine.alarm_info,
+            "/api/links": engine.links_info,
             "/api/room/now": lambda: engine.room_now(self._query().get("area")),
             "/api/music": lambda: music_setup.status(engine.client),
         }
@@ -157,6 +158,13 @@ class DashboardRequestHandler(SimpleHTTPRequestHandler):
         elif path == "/api/house_modes/apply":
             self._guard(lambda: respond(engine.apply_house_modes(
                 engine.save_project(payload["project"]) if payload.get("project") else None)))
+        elif path == "/api/links":
+            self._guard(lambda: respond(engine.save_links(payload.get("links"))))
+        elif path == "/api/links/replace":
+            self._guard(lambda: respond(engine.replace_in_links(str(payload.get("old") or ""),
+                                                                str(payload.get("new") or ""))))
+        elif path == "/api/links/zigbee_bind":
+            self._guard(lambda: respond(engine.zigbee_bind(str(payload.get("id") or ""), bool(payload.get("unbind")))))
         elif path == "/api/wall_panels/apply":
             self._guard(lambda: respond(engine.wall_panels_apply(payload)))
         elif path == "/api/music/install":

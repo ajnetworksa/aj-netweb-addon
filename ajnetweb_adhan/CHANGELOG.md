@@ -1,5 +1,8 @@
 # Changelog - AJ Netweb Prayer & Adhan
 
+## 1.4.4 - Version Bumped
+- Version bump; rebuilt UI bundle.
+
 ## 1.4.3 - the adhan is not played twice when the dua is the same file
 - When "Dua after adhan" is set to the same recording as the adhan, the add-on now skips it and writes a warning in
   the log, instead of playing the adhan a second time. Choose a real dua or "— none —" in the Studio.

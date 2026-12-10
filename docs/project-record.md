@@ -11,7 +11,7 @@ Versions at the time of writing:
 
 | Product | Version |
 |---|---|
-| Dashboard Suite + UI kit | 3.20.1 |
+| Dashboard Suite + UI kit | 3.22.0 |
 | Prayer & Adhan | 1.4.3 |
 | Intercom & Door Station | 1.12.0 |
 | CCTV & NVR Studio | 1.5.3 |

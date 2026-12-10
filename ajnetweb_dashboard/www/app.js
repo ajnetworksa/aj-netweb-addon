@@ -112,6 +112,7 @@
     bind("fLanguage", (el) => (p.language = el.value), (el) => (el.value = p.language || ""), "change");
     bind("fSidebar", (el) => (p.show_in_sidebar = el.checked), (el) => (el.checked = p.show_in_sidebar !== false), "change");
     bind("fAdmin", (el) => (p.require_admin = el.checked), (el) => (el.checked = !!p.require_admin), "change");
+    bind("fDefaultAll", (el) => (p.default_for_all = el.checked), (el) => (el.checked = !!p.default_for_all), "change");
     bind("fPanelLive", (el) => (p.panel_live_cameras = el.checked), (el) => (el.checked = p.panel_live_cameras !== false), "change");
     bind("fRoomTap", (el) => (p.room_tap = el.value), (el) => (el.value = p.room_tap || "popup"), "change");
     bind("fTariff", (el) => (p.energy_tariff = el.value), (el) => (el.value = p.energy_tariff || "auto"), "change");
@@ -332,8 +333,10 @@
       const warn = (res.steps || []).some((s) => s.ok === false);
       $("deployResult").innerHTML = `<div class="result ${warn ? "bad" : "ok"}">
         <b>${warn ? "Dashboard deployed with warnings – fix the ✕ items, then deploy again." : "Dashboard deployed."}</b><ul>${steps}</ul>
-        <div class="links">${main.map((v) =>
+        <div class="links"><a class="btn" href="${esc(base + "/home")}" target="_top">Open dashboard</a>${main.filter((v) => v.path !== "home").map((v) =>
           `<a class="btn small" href="${esc(base + "/" + v.path)}" target="_top">${esc(v.title)}</a>`).join("")}</div>
+        <p class="muted">It is a separate dashboard at <code>${esc(base)}</code> – it does not replace Overview.
+          Turn on "Default dashboard for everyone" to open it first on every phone and tablet.</p>
         <p class="muted">Tip: on wall tablets open <code>${esc(base)}/tablet</code> in the Companion app or kiosk browser.
           Room photos come from Settings → Areas (add a picture to each area). If the page shows
           "Custom element doesn't exist", refresh the browser once to load the new UI kit.</p></div>`;
@@ -936,6 +939,117 @@
     if (name === "panels") renderPanels();
     if (name === "alarm") renderAlarm();
     if (name === "music") renderMusic();
+    if (name === "links") renderLinks();
+  }
+
+  // ------------------------------------------------------------------ links (switch -> dimmer)
+  const lk = { links: [], entities: [], editing: null, targets: [] };
+  const MODE_TEXT = { follow: "switch on/off = light on/off", toggle: "each press = on/off",
+    remote: "press = on/off, hold = dim, double = full" };
+  const entName = (id) => { const e = lk.entities.find((x) => x.entity_id === id); return e ? e.name : id; };
+  const option = (e) => `<option value="${esc(e.entity_id)}">${esc(e.name)} (${esc(e.entity_id)})</option>`;
+
+  async function renderLinks() {
+    const res = await api("api/links");
+    if (!res.ok) { $("linksList").textContent = res.error || "Could not read Home Assistant."; return; }
+    lk.links = res.links || [];
+    lk.entities = res.entities || [];
+    $("lkZ2mTopic").value = res.zigbee_base_topic || "zigbee2mqtt";
+    const src = lk.entities.filter((e) => e.source), tgt = lk.entities.filter((e) => e.target);
+    $("lkSource").innerHTML = `<option value="">Choose…</option>` + src.map(option).join("");
+    $("lkTargetAdd").innerHTML = `<option value="">Choose a light or device…</option>` + tgt.map(option).join("");
+    const used = [...new Set(lk.links.flatMap((l) => [l.source, ...l.targets]))];
+    $("lkOld").innerHTML = `<option value="">Choose…</option>` + used.map((id) => `<option value="${esc(id)}">${esc(entName(id))} (${esc(id)})</option>`).join("");
+    $("lkNew").innerHTML = `<option value="">Choose…</option>` + lk.entities.map(option).join("");
+    $("linksList").innerHTML = lk.links.length ? lk.links.map((l) => `
+      <div class="row-item"><div><b>${esc(l.name)}</b>
+        <div class="lk-what">${esc(entName(l.source))} → ${l.targets.map((t) => esc(entName(t))).join(", ")} · ${esc(MODE_TEXT[l.mode] || l.mode)}${l.sync_back ? " · kept in step" : ""}</div>
+        <div class="chips">${l.enabled === false ? '<span class="chip">off</span>' : ""}${(l.missing || []).length ? `<span class="chip warn">missing: ${l.missing.map(esc).join(", ")}</span>` : ""}${l.active === undefined || l.active === null ? '<span class="chip warn">automation not found – save again</span>' : ""}</div></div>
+        <div class="lk-actions">
+          <button class="btn small" data-lk-edit="${esc(l.id)}">Edit</button>
+          <button class="btn small" data-lk-bind="${esc(l.id)}">Bind (Zigbee)</button>
+          <button class="btn small" data-lk-del="${esc(l.id)}">Delete</button>
+        </div></div>`).join("") : `<p class="muted">No links yet. Press <b>Add a link</b>.</p>`;
+    document.querySelectorAll("[data-lk-edit]").forEach((b) => b.addEventListener("click", () => editLink(b.dataset.lkEdit)));
+    document.querySelectorAll("[data-lk-del]").forEach((b) => b.addEventListener("click", () => deleteLink(b.dataset.lkDel)));
+    document.querySelectorAll("[data-lk-bind]").forEach((b) => b.addEventListener("click", () => bindLink(b.dataset.lkBind)));
+  }
+
+  function renderTargets() {
+    $("lkTargets").innerHTML = lk.targets.length ? lk.targets.map((t) =>
+      `<span class="chip">${esc(entName(t))}<button type="button" data-lk-rm="${esc(t)}" aria-label="Remove">×</button></span>`).join("")
+      : '<span class="muted">nothing yet</span>';
+    $("lkTargets").querySelectorAll("[data-lk-rm]").forEach((b) => b.addEventListener("click", () => {
+      lk.targets = lk.targets.filter((t) => t !== b.dataset.lkRm); renderTargets();
+    }));
+  }
+
+  function syncLinkForm() {
+    const src = $("lkSource").value, isEvent = src.startsWith("event.");
+    const mode = $("lkMode");
+    [...mode.options].forEach((o) => { o.disabled = isEvent ? o.value !== "remote" : o.value === "remote"; });
+    if (mode.selectedOptions[0] && mode.selectedOptions[0].disabled) mode.value = isEvent ? "remote" : "follow";
+    $("lkRemoteRow").style.display = mode.value === "remote" ? "" : "none";
+    $("lkSyncRow").style.display = mode.value !== "follow" || src.startsWith("binary_sensor.") ? "none" : "";
+    const e = lk.entities.find((x) => x.entity_id === src);
+    $("lkEvents").textContent = e && e.event_types && e.event_types.length ? `This button sends: ${e.event_types.join(", ")}` : "";
+  }
+
+  function editLink(id) {
+    const l = lk.links.find((x) => x.id === id) || { id: "", name: "", source: "", targets: [], mode: "follow", sync_back: false, button: "", dim_step: 20, enabled: true };
+    lk.editing = l.id || null;
+    lk.targets = [...l.targets];
+    $("linkEditorTitle").textContent = l.id ? `Edit: ${l.name}` : "New link";
+    $("lkName").value = l.name; $("lkSource").value = l.source; $("lkMode").value = l.mode;
+    $("lkButton").value = l.button || ""; $("lkStep").value = l.dim_step || 20;
+    $("lkSync").checked = !!l.sync_back; $("lkEnabled").checked = l.enabled !== false;
+    renderTargets(); syncLinkForm();
+    $("linkEditor").hidden = false;
+    $("linkEditor").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function saveLinks(list, done) {
+    $("linksResult").innerHTML = `<div class="result">Saving…</div>`;
+    const res = await api("api/links", { links: list });
+    const steps = (res.steps || []).map((s) => `<li>${s.ok ? "✓" : "✕"} ${esc(s.step)}${s.detail ? ` – <span class="muted">${esc(s.detail)}</span>` : ""}</li>`).join("");
+    $("linksResult").innerHTML = res.ok ? "" : `<div class="result bad"><b>${esc(res.error || "Some links were not saved")}</b>${steps ? `<ul>${steps}</ul>` : ""}</div>`;
+    if (res.links) { state.project.links = res.links; }
+    if (res.ok) { toast(done || "Links saved"); $("linkEditor").hidden = true; }
+    await renderLinks();
+  }
+
+  async function saveLink() {
+    const item = { id: lk.editing || undefined, name: $("lkName").value.trim(), source: $("lkSource").value,
+      targets: lk.targets, mode: $("lkMode").value, sync_back: $("lkSync").checked, button: $("lkButton").value.trim(),
+      dim_step: parseInt($("lkStep").value, 10) || 20, enabled: $("lkEnabled").checked };
+    if (!item.source) { toast("Choose the switch or button"); return; }
+    if (!item.targets.length) { toast("Add at least one light"); return; }
+    const list = lk.links.filter((l) => l.id !== lk.editing).map(stripLink);
+    list.push(item);
+    await saveLinks(list, "Link saved");
+  }
+  const stripLink = (l) => ({ id: l.id, name: l.name, source: l.source, targets: l.targets, mode: l.mode,
+    sync_back: l.sync_back, button: l.button, dim_step: l.dim_step, enabled: l.enabled });
+
+  async function deleteLink(id) {
+    const l = lk.links.find((x) => x.id === id);
+    if (!l || !window.confirm(`Delete the link "${l.name}"? Its automation is removed too.`)) return;
+    await saveLinks(lk.links.filter((x) => x.id !== id).map(stripLink), "Link deleted");
+  }
+
+  async function bindLink(id) {
+    const res = await api("api/links/zigbee_bind", { id });
+    $("linksResult").innerHTML = `<div class="result ${res.ok ? "ok" : "bad"}">${esc(res.ok ? res.message : res.error)}</div>`;
+  }
+
+  async function replaceDevice() {
+    const old = $("lkOld").value, nw = $("lkNew").value;
+    if (!old || !nw) { toast("Choose the old and the new device"); return; }
+    const res = await api("api/links/replace", { old, new: nw });
+    if (res.links) state.project.links = res.links;
+    $("linksResult").innerHTML = res.ok ? "" : `<div class="result bad">${esc(res.error || "Not replaced")}</div>`;
+    if (res.ok) toast(`Replaced in ${res.changed} link(s)`);
+    await renderLinks();
   }
 
   async function init() {
@@ -945,6 +1059,21 @@
     $("btnApplyLayout").addEventListener("click", applyLayout);
     $("btnModesApply").addEventListener("click", applyModes);
     $("btnAlarmApply").addEventListener("click", applyAlarm);
+    $("btnLinkNew").addEventListener("click", () => editLink(null));
+    $("btnLinkCancel").addEventListener("click", () => { $("linkEditor").hidden = true; });
+    $("btnLinkSave").addEventListener("click", saveLink);
+    $("btnLinkReplace").addEventListener("click", replaceDevice);
+    $("lkSource").addEventListener("change", syncLinkForm);
+    $("lkMode").addEventListener("change", syncLinkForm);
+    $("lkTargetAdd").addEventListener("change", () => {
+      const v = $("lkTargetAdd").value;
+      if (v && !lk.targets.includes(v)) { lk.targets.push(v); renderTargets(); }
+      $("lkTargetAdd").value = "";
+    });
+    $("lkZ2mTopic").addEventListener("change", () => {
+      state.project.zigbee_base_topic = $("lkZ2mTopic").value.trim() || "zigbee2mqtt";
+      api("api/project", { zigbee_base_topic: state.project.zigbee_base_topic });
+    });
     $("wpBase").addEventListener("input", () => {
       clearTimeout(wp.timer);
       wp.timer = setTimeout(() => renderPanels($("wpBase").value.trim()), 500);
