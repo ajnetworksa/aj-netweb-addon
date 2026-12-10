@@ -13,6 +13,7 @@ backed up to /share/ajnetweb/dashboard_backups/.
 """
 
 import copy
+import hashlib
 import json
 import logging
 import os
@@ -34,7 +35,7 @@ MIN_HA_VERSION = "2024.11"
 
 log = logging.getLogger("dashboard.engine")
 
-ADDON_VERSION = os.environ.get("ADDON_VERSION", "3.20.1")
+ADDON_VERSION = os.environ.get("ADDON_VERSION", "3.21.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCAL_CARD_SUITE = os.path.join(BASE_DIR, "www", "ajnetweb-card-suite.js")
 LOCAL_BLUEPRINTS_DIR = os.path.join(BASE_DIR, "blueprints")
@@ -43,6 +44,16 @@ PROJECT_FILE = os.path.join(DATA_DIR, "project.json")
 BACKUP_DIR = "/share/ajnetweb/dashboard_backups"
 MAX_BACKUPS = 30
 RESOURCE_BASE = "/local/ajnetweb/ajnetweb-card-suite.js"
+
+def card_suite_version() -> str:
+    """Add-on version plus a short hash of the bundle, so phones and tablets never keep an old copy cached."""
+    try:
+        with open(LOCAL_CARD_SUITE, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()[:8]
+        return f"{ADDON_VERSION}-{digest}"
+    except OSError:
+        return ADDON_VERSION
+
 
 DEFAULT_PROJECT = {
     "schema": 1,
@@ -61,6 +72,7 @@ DEFAULT_PROJECT = {
     "cameras_view_live": False,
     "show_in_sidebar": True,
     "require_admin": False,
+    "default_for_all": False,  # make this the default dashboard for every user (HA 2025.12+ system default)
     "room_tap": "popup",
     "header_image": "",
     "navbar": True,
@@ -347,7 +359,7 @@ class DashboardEngine:
         except OSError as e:
             return {"ok": False, "error": f"Could not copy card suite: {e}"}
 
-        url = f"{RESOURCE_BASE}?v={ADDON_VERSION}"
+        url = f"{RESOURCE_BASE}?v={card_suite_version()}"
         try:
             with self.client.session() as s:
                 items = s.call("lovelace/resources")
@@ -460,6 +472,10 @@ class DashboardEngine:
                         "require_admin": bool(project.get("require_admin")),
                         "show_in_sidebar": bool(project.get("show_in_sidebar", True))}
                 if existing:
+                    if meta["show_in_sidebar"]:
+                        # Some HA releases lose the sidebar entry of an existing dashboard until the flag is
+                        # switched off and on again; doing that here costs nothing.
+                        s.try_call("lovelace/dashboards/update", dashboard_id=existing["id"], show_in_sidebar=False)
                     s.call("lovelace/dashboards/update", dashboard_id=existing["id"], **meta)
                 else:
                     s.call("lovelace/dashboards/create", url_path=url_path, mode="storage", **meta)
@@ -470,6 +486,9 @@ class DashboardEngine:
                 s.call("lovelace/config/save", url_path=url_path, config=config)
                 steps.append({"step": "Dashboard saved", "ok": True,
                               "detail": "live layout (AJ Netweb UI strategy) - updates itself when devices change"})
+                steps.extend(self._verify_dashboard(s, url_path, meta))
+                if project.get("default_for_all"):
+                    steps.append(self._set_default_dashboard(s, url_path))
             step = water.ensure_script(self.client)
             if step:
                 steps.append(step)
@@ -480,6 +499,39 @@ class DashboardEngine:
         return {"ok": True, "url_path": url_path, "title": project["title"], "theme": project["theme"],
                 "views": views,
                 "steps": steps}
+
+    @staticmethod
+    def _verify_dashboard(s, url_path: str, meta: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Read back what HA really has, so "deployed" is only shown when the dashboard can be opened."""
+        steps = []
+        panels = s.try_call("get_panels", default=None)
+        if isinstance(panels, dict):
+            if url_path in panels:
+                steps.append({"step": "Dashboard visible in Home Assistant", "ok": True,
+                              "detail": "in the sidebar" if meta["show_in_sidebar"] else
+                              "not in the sidebar (Show in sidebar is off) - open it with the button below"})
+            else:
+                steps.append({"step": "Dashboard visible in Home Assistant", "ok": False,
+                              "detail": f"HA does not list /{url_path} yet. Restart Home Assistant once, "
+                                        "then deploy again."})
+        if meta["require_admin"]:
+            steps.append({"step": "Who can see it", "ok": None,
+                          "detail": "Admins only is on - other users do not see this dashboard"})
+        return steps
+
+    @staticmethod
+    def _set_default_dashboard(s, url_path: str) -> Dict[str, Any]:
+        """System-wide default dashboard (Settings > Dashboards). Users who chose their own default keep it."""
+        current = s.try_call("frontend/get_system_data", default=None, key="core")
+        value = dict((current or {}).get("value") or {}) if isinstance(current, dict) else {}
+        value["default_panel"] = url_path
+        try:
+            s.call("frontend/set_system_data", key="core", value=value)
+            return {"step": "Default dashboard for everyone", "ok": True,
+                    "detail": "users who picked their own default in their profile keep theirs"}
+        except HAError as e:
+            return {"step": "Default dashboard for everyone", "ok": False,
+                    "detail": f"{e}. Set it by hand: Settings > Dashboards > ⋮ > Set as default"}
 
     # ------------------------------------------------------------------ house modes
     def apply_house_modes(self, project: Dict[str, Any] = None) -> Dict[str, Any]:

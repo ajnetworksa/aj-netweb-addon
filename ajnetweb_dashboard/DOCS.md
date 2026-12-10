@@ -21,7 +21,11 @@ The **Overview** tab checks all of this and tells you what to fix.
 2. **Design** – title, URL (must contain a hyphen, e.g. `villa-home`), language, theme and views.
 3. **Rooms & Devices** – untick rooms or devices the client should not see; ★ pins a device to Home.
 4. **Support Info** – your company contact, shown on the *Installer* view (visible to admins only).
-5. **Deploy** – then open the links shown. On wall tablets use `/<url>/tablet`.
+5. **Deploy** – then press **Open dashboard**. On wall tablets use `/<url>/tablet`.
+
+Deploy creates (or updates) a **separate** dashboard at `/<url>` – it does not replace *Overview*. Turn on
+**Default dashboard for everyone** (Design tab) to make it the first page on every phone and tablet; users who chose
+their own default in their profile keep theirs.
 
 Settings are stored in the add-on (`/data/project.json`), so after adding devices just press
 **Deploy** again. The add-on options (`dashboard_url`, `dashboard_title`, `default_theme`) are only
@@ -85,6 +89,15 @@ The UI kit also works without this add-on in any project: see `ajnetweb-ui/READM
 
 Before each deploy (and each restore) the current layout is saved to
 `/share/ajnetweb/dashboard_backups/` (last 30 kept). Restore from **Deploy & Backups**.
+
+## Troubleshooting deploy
+
+| Deploy shows | What to do |
+|---|---|
+| ✕ *Dashboard visible in Home Assistant – HA does not list /&lt;url&gt; yet* | Restart Home Assistant once, then deploy again. |
+| ✓ deployed but no entry in the sidebar | Check **Show in sidebar** (Design tab) and that *Admins only* is off for normal users. Long-press the sidebar title to see if the entry was hidden in your profile. Each deploy switches the sidebar flag off and on again, which brings back an entry some HA releases lose. |
+| Old cards after deploy | The card file now carries a version from its content, so a normal refresh loads it. In the Companion app: Settings → Companion app → Debugging → Reset frontend cache. |
+| ✕ *Default dashboard for everyone* | Set it by hand: Settings → Dashboards → ⋮ next to the dashboard → *Set as default*. |
 
 ## Editing by hand
 
