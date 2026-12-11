@@ -1,5 +1,9 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.23.0 - Dashboard follows the Room Access scenes setting
+- The Home / Wall Panel scenes row and the room pages follow Room Access *Scenes* (`features.scenes`): picked
+  scenes and scripts (also from other rooms), all scenes of the house, or – as before – the scenes of the user's rooms.
+
 ## 3.22.2 - Version Bumped
 - Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
 

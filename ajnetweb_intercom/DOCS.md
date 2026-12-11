@@ -185,10 +185,10 @@ Panels never receive station addresses, passwords, RTSP links or card numbers.
 
 | Call | What it does |
 |---|---|
-| `GET /api/panel/info` | who the panel is, what it may do, doors, stations (`talk` = live audio both ways), ICE servers, current call |
+| `GET /api/panel/info` | who the panel is, what it may do, doors, stations (`talk` = live audio both ways; `snapshot` = `live` or `last_event`), ICE servers, current call |
 | `GET /api/panel/events` | server-sent events for this panel only: `hello`, `ring`, `door_call`, `door_unlocked`, room-call events addressed to it, all-call broadcasts, display list. While connected the panel is listed as an intercom display |
-| `GET /api/panel/door/snapshot?station_id=` | still picture of a door station |
-| `POST /api/panel/door/webrtc?station_id=` | body = WebRTC offer (`application/sdp`, all candidates included), answer = SDP: live video **and** talk-back, through go2rtc (Hikvision via ISAPI audio, others via RTSP back-channel) |
+| `GET /api/panel/door/snapshot?station_id=` | still picture of a door station; shared between panels for 1 s, so polling every 1–5 s is cheap. Smart stations (`snapshot: last_event`) only have the last visitor's picture – use `door/webrtc` for live |
+| `POST /api/panel/door/webrtc?station_id=` | body = WebRTC offer (`application/sdp`, all candidates included), answer = SDP: live video **and** talk-back, through go2rtc (Hikvision via ISAPI audio, others via RTSP back-channel). Works with or without a ring (monitor mode); smart stations open a SIP call while someone watches |
 | `POST /api/panel/door/call` | `{"action": "answer" \| "reject" \| "hangup"}` |
 | `POST /api/panel/door/open` | `{"door": 1}` – only doors the panel may open |
 | `GET /api/panel/intercom/displays` · `POST /api/panel/intercom/status` | other displays (no IP addresses) · set this panel's name, room, `available`/`busy`/`dnd` |

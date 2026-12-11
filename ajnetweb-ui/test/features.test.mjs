@@ -95,3 +95,24 @@ test("admins ignore features", async () => {
   const d = await generateDashboard({}, hassFor({ cameras: "none", door_station: false }, { admin: true }));
   assert.ok(cameraIds(d).size >= 1 && doorbellCards(d).length >= 1);
 });
+
+// O19: scenes per panel / user (features.scenes)
+const sceneIds = (dash) => new Set(cards(dash).flatMap((c) => (c.actions || c.items || c.buttons || [])
+  .map((a) => a && a.target && a.target.entity_id).filter((id) => typeof id === "string" && /^(scene|script)\./.test(id))));
+
+test("scenes: default = scenes of the user's rooms", async () => {
+  const d = await generateDashboard({}, hassFor(null, { areas: ["living_room"] }));
+  assert.ok(!sceneIds(d).has("scene.master_bedroom_goodnight"));
+});
+
+test("scenes: a list shows exactly these, also outside the user's rooms", async () => {
+  const d = await generateDashboard({}, hassFor({ scenes: ["scene.master_bedroom_goodnight"] }, { areas: ["living_room"] }));
+  const ids = sceneIds(d);
+  assert.ok(ids.has("scene.master_bedroom_goodnight"));
+  assert.ok(!ids.has("scene.welcome_home"));
+});
+
+test("scenes: all = every scene of the house for a room-scoped user", async () => {
+  const d = await generateDashboard({}, hassFor({ scenes: "all" }, { areas: ["living_room"] }));
+  assert.ok(sceneIds(d).has("scene.master_bedroom_goodnight"));
+});

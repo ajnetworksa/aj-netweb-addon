@@ -30,7 +30,8 @@ Home Assistant lacks a granular native Role-Based Access Control (RBAC) system f
 
 - **Panel features** (column in the matrix, 1.5.0): what each user may see and use beyond rooms –
   **Cameras** (all / their rooms / none / picked cameras), **Doorbell** (ring popup and door station page), **Open doors**
-  (which door relays), **Intercom** (room-to-room calls) and **Notifications** (all / their rooms / none).
+  (which door relays), **Intercom** (room-to-room calls), **Scenes** (1.6.0: scenes of their rooms / all scenes /
+  picked scenes and scripts – picked ones may be in any room) and **Notifications** (all / their rooms / none).
   *Default* = unchanged. A user can have feature limits without room limits. Published as
   `sensor.ajnetweb_room_access` → `users.<id>.features`; AJ wall panels and the AJ Netweb dashboard (3.20.0+) follow
   it; the Intercom add-on checks it for wall panels. Admin users always get everything.

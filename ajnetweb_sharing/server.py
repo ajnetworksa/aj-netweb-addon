@@ -685,6 +685,10 @@ class SharingRequestHandler(SimpleHTTPRequestHandler):
             cameras = sorted(({"id": eid, "name": (st.get("attributes") or {}).get("friendly_name") or eid,
                                "area": area_of.get(eid, "")}
                               for eid, st in states.items() if eid.startswith("camera.")), key=lambda c: c["name"].lower())
+            scenes = sorted(({"id": eid, "name": (st.get("attributes") or {}).get("friendly_name") or eid,
+                              "area": area_of.get(eid, "")}
+                             for eid, st in states.items() if eid.startswith(("scene.", "script."))),
+                            key=lambda c: c["name"].lower())
             doors = [{"door": d.get("door"), "name": d.get("name")}
                      for d in ((states.get("sensor.ajnetweb_doorbell") or {}).get("attributes") or {}).get("doors") or []
                      if isinstance(d, dict) and d.get("door") in panel_features.DOORS]
@@ -709,6 +713,7 @@ class SharingRequestHandler(SimpleHTTPRequestHandler):
                 "users": matrix,
                 "areas": [{"id": a.get("area_id"), "name": a.get("name")} for a in areas],
                 "cameras": cameras,
+                "scenes": scenes,
                 "doors": doors or [{"door": 1, "name": "Door 1"}, {"door": 2, "name": "Door 2"}],
             })
             return

@@ -1,5 +1,11 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.12.1 - Door snapshot shared between panels; monitor mode confirmed
+- `/api/panel/door/snapshot` is shared between panels for 1 s: many panels polling every 1–5 s cost one station
+  request a second (INTEGRATION.md O20).
+- `/api/panel/info` stations carry `snapshot: live | last_event` – smart stations only have the last visitor's picture,
+  panels use `door/webrtc` there. `door/webrtc` works without a ring (monitor + talk-back) – documented.
+
 ## 1.12.0 - Smart stations (SIP face terminals) with a Secure button
 - New brand **Smart station** (face terminals with SIP and no RTSP, vendor software H26B…7551000), found by
   auto-detect too. Live picture, talk, ring and door work through the add-on; any number of stations.
