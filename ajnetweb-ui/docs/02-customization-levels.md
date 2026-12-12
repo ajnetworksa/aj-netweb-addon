@@ -128,7 +128,8 @@ strategy:
     Mama: { areas: [kitchen, living_room] }
                                       # Room Access "Panel features" (users.<id>.features) apply to the
                                       # dashboard too: cameras all|rooms|none|[ids], door_station false,
-                                      # open_doors [1,2], notifications all|rooms|none (INTEGRATION.md C2)
+                                      # open_doors [1,2], notifications all|rooms|none,
+                                      # scenes rooms|all|[scene/script ids] (INTEGRATION.md C2, O19)
   kiosk:                              # wall tablets - see 05-wall-panels.md
     hide_header: non_admins           # all | admins | non_admins | none | [user names]
     hide_sidebar: non_admins

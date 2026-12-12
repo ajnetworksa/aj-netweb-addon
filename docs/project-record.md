@@ -11,11 +11,11 @@ Versions at the time of writing:
 
 | Product | Version |
 |---|---|
-| Dashboard Suite + UI kit | 3.22.0 |
+| Dashboard Suite + UI kit | 3.23.0 |
 | Prayer & Adhan | 1.4.3 |
-| Intercom & Door Station | 1.12.0 |
+| Intercom & Door Station | 1.12.1 |
 | CCTV & NVR Studio | 1.5.3 |
-| Room & Guest Pass Studio | 1.5.1 |
+| Room & Guest Pass Studio | 1.6.0 |
 | Remote Access | 1.5.4 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
 
@@ -34,6 +34,19 @@ change); one log line instead of a 404 every 10 min.
 
 **Decision:** working remote access beats real visitor IPs; the warning tells the owner what is lost without the
 `http:` lines (IP bans would hit everyone).
+
+---
+
+## INTEGRATION O19 + O20 – scenes per user, door monitor (Room & Guest Pass 1.6.0, Dashboard 3.23.0, Intercom 1.12.1)
+
+**Asked for:** the new open items from AJ Panel 0.14: O19 (Scenes column in Room Access), O20 (door station without a
+ring: does `/door/webrtc` work outside a call, is `/door/snapshot` cheap every 1–5 s).
+
+**Done:** `features.scenes: rooms | all | [scene/script ids]` in the matrix, the sensor and the dashboard strategy;
+`/door/webrtc` confirmed call-independent; `/door/snapshot` cached 1 s across panels; `stations[].snapshot`
+(`live` / `last_event`).
+
+**Open:** O1, O2, O3, O7, O15, O17 (rest of the music card), O6 decision.
 
 ---
 

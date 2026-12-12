@@ -116,3 +116,21 @@ def test_secure_smart_station_reports_each_step(srv, monkeypatch):
     assert saved["door_stations"][0]["door_1_action"] == "lock.aj_gate_gate"
     assert "mq" not in repr(res) and "pw" not in repr(res).replace("passwords", "")
     assert srv.secure_smart_station("door_9", "door", "")["ok"] is False   # half an MQTT login is refused
+
+
+def test_door_snapshot_is_shared_between_panels(srv, monkeypatch):
+    """O20: panels poll /door/snapshot every 1-5 s; one station request per second however many panels."""
+    calls = []
+
+    class Client:
+        def get_snapshot(self):
+            calls.append(1)
+            return b"\xff\xd8jpeg"
+    monkeypatch.setattr(srv, "resolve_door_station", lambda sid: (Client(), "hikvision", {"id": "door_1"}))
+    srv._snap_cache.clear()
+    for _ in range(5):
+        assert srv.cached_door_snapshot("door_1") == b"\xff\xd8jpeg"
+    assert len(calls) == 1
+    srv._snap_cache["door_1"] = (0, b"old")
+    srv.cached_door_snapshot("door_1")
+    assert len(calls) == 2

@@ -1,5 +1,10 @@
 # Changelog - AJ Netweb Room & Guest Pass Studio
 
+## 1.6.0 - Scenes per panel and user in the Room Access matrix
+- *Panel features* has a new **Scenes** choice per user: scenes of its rooms (default), all scenes, or picked scenes
+  and scripts (also from other rooms). Published as `users.<id>.features.scenes` (INTEGRATION.md C2, O19); AJ wall
+  panels and the AJ Netweb dashboard (3.23.0) show the same scenes.
+
 ## 1.5.3 - Version Bumped
 - Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
 
