@@ -1,5 +1,14 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.13.0 - Device certificates pinned; escaped page text; security headers
+- **Security:** https door stations (Hikvision, Dahua, other brands' door URLs, the Hikvision event stream) were
+  connected with certificate checks off. The add-on now remembers each station's certificate on the first connection
+  and refuses a different one ("Certificate changed" badge, *Trust new certificate* button after a reset or
+  replacement).
+- Visitor details, activity texts, push device names and error texts are escaped before they are shown.
+- Every page and answer now carries a Content-Security-Policy (scripts only from the add-on itself, no inline code,
+  page only inside Home Assistant), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+
 ## 1.12.1 - Door snapshot shared between panels; monitor mode confirmed
 - `/api/panel/door/snapshot` is shared between panels for 1 s: many panels polling every 1–5 s cost one station
   request a second (INTEGRATION.md O20).

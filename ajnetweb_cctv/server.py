@@ -13,7 +13,7 @@ import urllib.parse
 from datetime import datetime, timezone
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from socketserver import ThreadingMixIn
-from threading import Lock
+from threading import Lock, Thread
 
 try:
     from device_discovery import scan_network
@@ -58,7 +58,9 @@ _config_cache = {}
 import base64
 import socket
 
+import ajn_headers
 import ajn_license
+import ajn_tls
 import ha_cameras
 
 LICENSE = ajn_license.License("cctv", "AJ Netweb CCTV & NVR Studio")
@@ -479,6 +481,10 @@ def init_client(cfg: dict = None):
 
 
 class CCTVRequestHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        ajn_headers.add(self)          # CSP, nosniff, referrer policy on every answer
+        super().end_headers()
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=WWW_DIR, **kwargs)
 
@@ -601,6 +607,7 @@ class CCTVRequestHandler(SimpleHTTPRequestHandler):
                     c["online"] = client_info is not None
                     c["brand_detected"] = client_info.get("brand") if client_info else c.get("brand")
                     c["channels_count"] = len(client_info.get("channels", [])) if client_info else 0
+                    c["cert_changed"] = ajn_tls.changed_for_host(c.get("host") or "")
                     safe_devs.append(c)
             self._send_json({"ok": True, "devices": safe_devs, "count": len(safe_devs)})
             return
@@ -732,6 +739,17 @@ class CCTVRequestHandler(SimpleHTTPRequestHandler):
             payload = json.loads(body)
         except ValueError:
             payload = {}
+
+        if path == "/api/devices/retrust":
+            # "Trust new certificate": the device was reset or replaced and shows a new self-signed certificate
+            host = str(payload.get("host") or "")
+            if host not in {d.get("host") for d in _devices_list}:
+                self._send_json({"ok": False, "error": "Unknown device"}, status=400)
+                return
+            ajn_tls.forget(host)
+            Thread(target=init_all_devices, daemon=True).start()
+            self._send_json({"ok": True})
+            return
 
         if path == "/api/config":
             save_config(payload)

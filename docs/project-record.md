@@ -11,13 +11,39 @@ Versions at the time of writing:
 
 | Product | Version |
 |---|---|
-| Dashboard Suite + UI kit | 3.23.0 |
-| Prayer & Adhan | 1.4.3 |
-| Intercom & Door Station | 1.12.1 |
-| CCTV & NVR Studio | 1.5.3 |
-| Room & Guest Pass Studio | 1.6.0 |
-| Remote Access | 1.5.4 |
+| Dashboard Suite + UI kit | 3.23.1 |
+| Prayer & Adhan | 1.4.6 |
+| Intercom & Door Station | 1.13.0 |
+| CCTV & NVR Studio | 1.6.0 |
+| Room & Guest Pass Studio | 1.6.1 |
+| Remote Access | 1.5.5 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Security review 2026-12-12 (Adhan 1.4.6, CCTV 1.6.0, Dashboard 3.23.1, Intercom 1.13.0, Room & Guest Pass 1.6.1, Remote Access 1.5.5)
+
+**Asked for:** fix the review findings in order: licensing off on customer installs, stored XSS, TLS verify off,
+licence copies, SECURITY.md, README.
+
+**Done:**
+- `tools/check_license_build.py`: CI fails when an add-on copy of `ajn_license.py` / `ajn_headers.py` / `ajn_tls.py`
+  differs from `licensing/`; the image workflow fails a release while `PUBLIC_KEY` is empty.
+- XSS: `esc()` in the guest portal (script moved to `guest.js`) and the Room Access page; remaining interpolations in
+  CCTV / Intercom / Adhan escaped; `escapeHtml(0)` no longer returns "". CSP + nosniff + Referrer-Policy on every page
+  (`ajn_headers.py`; the activation page's inline script allowed by hash; tunnel page script → `status.js`).
+- Print welcome card no longer sends the guest link to api.qrserver.com.
+- TLS: `ajn_tls.py` pins device certificates on first use (requests adapter + urllib handler), refuses changes,
+  *Trust new certificate* button (`POST /api/devices/retrust`) in CCTV and Intercom.
+- `SECURITY.md`; README lists Alexa Matter Bridge in this repository.
+
+**Decisions:** loopback connections keep no certificate check (Intercom → HA websocket on 127.0.0.1, Remote Access →
+local HA, HA MJPEG camera → 127.0.0.1:8098 over http): the traffic never leaves the machine and HA's certificate is
+for its public name. Device pins are per host:port; a reset device needs one click.
+
+**Open (owner):** create the signing key (`ajn-license.py keygen --install`), put the Remote Access root CA
+certificate in `licensing/root_ca.pem`, `sync`, rebuild, bump – until then releases are blocked by design. Next:
+prebuilt images with `image:` in config.json. Split Intercom server.py / app.js by feature when next touched.
 
 ---
 

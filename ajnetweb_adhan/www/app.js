@@ -151,11 +151,11 @@
       <div class="row"><input type="text" data-k="name" value="${esc(rule.name)}" style="flex:1;min-width:160px">
         <label class="small"><input type="checkbox" data-k="enabled" ${rule.enabled ? "checked" : ""}> On</label></div>
       <div class="grid" style="margin-top:12px">
-        <label class="f">Minutes before<input type="number" min="0" max="180" data-k="minutes" value="${rule.minutes}"></label>
+        <label class="f">Minutes before<input type="number" min="0" max="180" data-k="minutes" value="${esc(rule.minutes)}"></label>
         <label class="f">Mode<select data-k="hvac_mode">${["cool", "heat", "heat_cool", "auto"].map((m) =>
           `<option ${m === rule.hvac_mode ? "selected" : ""}>${m}</option>`).join("")}</select></label>
-        <label class="f">Summer temperature °<input type="number" min="16" max="30" step="0.5" data-k="summer_temp" value="${rule.summer_temp}"></label>
-        <label class="f">Winter temperature ° (blank = rest)<input type="number" min="16" max="30" step="0.5" data-k="winter_temp" value="${rule.winter_temp ?? ""}"></label>
+        <label class="f">Summer temperature °<input type="number" min="16" max="30" step="0.5" data-k="summer_temp" value="${esc(rule.summer_temp)}"></label>
+        <label class="f">Winter temperature ° (blank = rest)<input type="number" min="16" max="30" step="0.5" data-k="winter_temp" value="${esc(rule.winter_temp ?? "")}"></label>
       </div>
       <div style="margin-top:12px"><div class="small" style="font-weight:600">Before</div><div class="chips">${PRAYERS.map((p) =>
         `<label><input type="checkbox" data-prayer="${p}" ${rule.prayers.includes(p) ? "checked" : ""}> ${esc(nm(p))}</label>`).join("")}</div></div>

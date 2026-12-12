@@ -18,6 +18,7 @@ from http.server import HTTPServer, SimpleHTTPRequestHandler
 from socketserver import ThreadingMixIn
 from threading import Lock
 
+import ajn_headers
 import ajn_license
 import panel_features
 
@@ -569,6 +570,10 @@ def _publish_loop():
 
 # ------------------------------------------------------------------ HTTP Handler
 class SharingRequestHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        ajn_headers.add(self)          # CSP, nosniff, referrer policy on every answer
+        super().end_headers()
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=WWW_DIR, **kwargs)
 
@@ -599,7 +604,7 @@ class SharingRequestHandler(SimpleHTTPRequestHandler):
         """On the guest port only the guest page and guest API are reachable."""
         if not self.guest_only:
             return True
-        if path in ("/", "/guest.html", "/api/guest/portal", "/api/guest/control"):
+        if path in ("/", "/guest.html", "/guest.js", "/api/guest/portal", "/api/guest/control"):
             return True
         self.send_error(404, "Not found")
         return False

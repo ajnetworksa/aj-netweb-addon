@@ -199,7 +199,7 @@
   }
 
   function escapeHtml(str) {
-    if (!str) return "";
+    if (str == null) return "";
     return String(str)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -474,25 +474,25 @@
         // Always seed with an immediate snapshot so the tile displays video immediately without delay
         const initialSrc = `api/snapshot/${c.id}?_t=${Date.now()}`;
         return `
-        <div class="camera-tile" data-id="${c.id}" id="camTile_${c.id}">
+        <div class="camera-tile" data-id="${escapeHtml(c.id)}" id="camTile_${escapeHtml(c.id)}">
           <div class="tile-header">
             <div class="tile-name-group">
               <span class="pulse-dot"></span>
               <span class="tile-name">${escapeHtml(c.name)}</span>
             </div>
             <div class="tile-actions">
-              <button class="icon-btn btn-snap" title="Download Screenshot" data-id="${c.id}">
+              <button class="icon-btn btn-snap" title="Download Screenshot" data-id="${escapeHtml(c.id)}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
                 </svg>
               </button>
-              <button class="icon-btn btn-ptz" title="Control PTZ" data-id="${c.id}">
+              <button class="icon-btn btn-ptz" title="Control PTZ" data-id="${escapeHtml(c.id)}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="12" r="10"></circle>
                   <path d="m10 8 4 4-4 4"></path>
                 </svg>
               </button>
-              <button class="icon-btn btn-full" title="Maximize Camera" data-id="${c.id}">
+              <button class="icon-btn btn-full" title="Maximize Camera" data-id="${escapeHtml(c.id)}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
                 </svg>
@@ -501,7 +501,7 @@
           </div>
           <div class="tile-viewport">
             <div class="tile-osd">
-              <span>CH ${c.id}</span>
+              <span>CH ${escapeHtml(c.id)}</span>
               <span class="live-clock">--:--:--</span>
             </div>
             <img class="tile-image" src="${initialSrc}" alt="${escapeHtml(c.name)}">
@@ -865,10 +865,10 @@
           playClip(state.recordings[0]);
         }
       } else {
-        el.clipsList.innerHTML = `<div class="empty-clips">No recordings found: ${res.error || "Empty"}</div>`;
+        el.clipsList.innerHTML = `<div class="empty-clips">No recordings found: ${escapeHtml(res.error || "Empty")}</div>`;
       }
     } catch (e) {
-      el.clipsList.innerHTML = `<div class="empty-clips">Error searching recordings: ${e.message}</div>`;
+      el.clipsList.innerHTML = `<div class="empty-clips">Error searching recordings: ${escapeHtml(e.message)}</div>`;
     }
   }
 
@@ -888,7 +888,7 @@
         const eSec = parseTimeToSec(c.end_time);
         const leftPct = (sSec / 86400) * 100;
         const widthPct = Math.max(0.25, ((eSec - sSec) / 86400) * 100);
-        return `<div class="timeline-segment timeline-block ${c.type}" data-idx="${idx}" style="left:${leftPct}%; width:${widthPct}%; cursor:pointer;" title="${c.start_time} - ${c.end_time} (${c.type})"></div>`;
+        return `<div class="timeline-segment timeline-block ${escapeHtml(c.type)}" data-idx="${idx}" style="left:${leftPct}%; width:${widthPct}%; cursor:pointer;" title="${escapeHtml(c.start_time)} - ${escapeHtml(c.end_time)} (${escapeHtml(c.type)})"></div>`;
       })
       .join("");
 
@@ -914,12 +914,12 @@
         (c, idx) => `
       <div class="clip-item clip-card" data-idx="${idx}" data-start="${escapeHtml(c.start || '')}">
         <div class="clip-head clip-time" style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-weight:700; color:var(--text-primary);">${c.start_time} — ${c.end_time}</span>
-          <span class="clip-badge ${c.type}" style="padding:2px 7px; border-radius:4px; font-size:0.68rem; font-weight:800; text-transform:uppercase; ${c.type === 'motion' ? 'background:#ef4444; color:#fff;' : 'background:#10b981; color:#050811;'}">${c.type}</span>
+          <span style="font-weight:700; color:var(--text-primary);">${escapeHtml(c.start_time)} — ${escapeHtml(c.end_time)}</span>
+          <span class="clip-badge ${escapeHtml(c.type)}" style="padding:2px 7px; border-radius:4px; font-size:0.68rem; font-weight:800; text-transform:uppercase; ${c.type === 'motion' ? 'background:#ef4444; color:#fff;' : 'background:#10b981; color:#050811;'}">${escapeHtml(c.type)}</span>
         </div>
         <div class="clip-meta" style="display:flex; justify-content:space-between; margin-top:5px; font-size:0.75rem; color:var(--text-muted);">
-          <span>⏱ ${c.duration_sec || 0}s duration</span>
-          <span style="color:var(--accent); font-weight:600;">CH ${c.channel}</span>
+          <span>⏱ ${escapeHtml(c.duration_sec || 0)}s duration</span>
+          <span style="color:var(--accent); font-weight:600;">CH ${escapeHtml(c.channel)}</span>
         </div>
       </div>
     `
@@ -964,7 +964,7 @@
       el.pbPlayerPlaceholder.innerHTML = `
         <div class="clip-player-card" style="width:100%; max-width:680px; padding:20px; text-align:center;">
           <div style="position:relative; display:inline-block; max-width:100%; margin-bottom:16px;">
-            <img src="api/snapshot/${chId}?_t=${Date.now()}" 
+            <img src="api/snapshot/${escapeHtml(chId)}?_t=${Date.now()}" 
                  alt="Clip Snapshot Preview"
                  style="max-width:100%; max-height:260px; border-radius:10px; border:1px solid var(--border-color); box-shadow:0 8px 30px rgba(0,0,0,0.6); object-fit:contain;" />
             <div style="position:absolute; top:10px; left:10px; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); padding:4px 10px; border-radius:6px; font-size:0.75rem; font-weight:700; color:var(--text-primary); border:1px solid rgba(255,255,255,0.1);">
@@ -1000,7 +1000,7 @@
             <a href="${escapeHtml(vlcUri)}" id="btnOpenVlcClip" class="primary-btn" style="padding:10px 18px; font-size:0.85rem; background:#ff8800; color:#fff; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
               ▶ Open in VLC Player
             </a>
-            <a href="api/snapshot/${chId}?download=1" download="snapshot_ch${chId}.jpg" class="primary-btn" style="padding:10px 18px; font-size:0.85rem; background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-color); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+            <a href="api/snapshot/${escapeHtml(chId)}?download=1" download="snapshot_ch${escapeHtml(chId)}.jpg" class="primary-btn" style="padding:10px 18px; font-size:0.85rem; background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-color); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
               📷 Download Snapshot
             </a>
           </div>
@@ -1166,13 +1166,13 @@
       } else {
         el.discoverDeviceList.innerHTML = `
           <div class="empty-state">
-            <p style="color:var(--danger);">Discovery failed: ${res.error || "Unknown response"}</p>
+            <p style="color:var(--danger);">Discovery failed: ${escapeHtml(res.error || "Unknown response")}</p>
           </div>`;
       }
     } catch (err) {
       el.discoverDeviceList.innerHTML = `
         <div class="empty-state">
-          <p style="color:var(--danger);">Error scanning network: ${err.message}</p>
+          <p style="color:var(--danger);">Error scanning network: ${escapeHtml(err.message)}</p>
         </div>`;
     } finally {
       if (el.btnRefreshScan) el.btnRefreshScan.disabled = false;
@@ -1262,7 +1262,7 @@
               </div>
               <div class="detail-item">
                 <span>RTSP / SDK</span>
-                <b>${dev.rtsp_port || 554} / ${dev.sdk_port || 8000}</b>
+                <b>${escapeHtml(dev.rtsp_port || 554)} / ${escapeHtml(dev.sdk_port || 8000)}</b>
               </div>
               <div class="detail-item">
                 <span>Protocol</span>
@@ -1437,7 +1437,7 @@
         switchTab("grid");
       }, 900);
     } else {
-      el.adoptFeedback.innerHTML = `<span style="color:var(--danger);">${res.error || (res.data && res.data.error) || "Adoption failed"}</span>`;
+      el.adoptFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(res.error || (res.data && res.data.error) || "Adoption failed")}</span>`;
     }
 
     if (btnSubmit) {
@@ -1489,6 +1489,8 @@
             <div class="dev-item-actions">
               <span class="${brandPillClass}">${escapeHtml((d.brand || "auto").toUpperCase())}</span>
               <span class="badge ${d.online ? 'success' : 'danger'}">${d.online ? '● Online' : '○ Offline'}</span>
+              ${d.cert_changed ? `<span class="badge danger" title="The device shows a different certificate than before. If it was reset or replaced, trust the new one; otherwise someone may be pretending to be it.">Certificate changed</span>
+              <button class="secondary-btn btn-retrust-device" data-host="${escapeHtml(d.host)}" style="padding:4px 8px; font-size:0.75rem;">Trust new certificate</button>` : ""}
               <button class="secondary-btn btn-edit-device" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem;">Edit</button>
               <button class="secondary-btn btn-delete-device" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem; color:var(--danger);">Delete</button>
             </div>
@@ -1502,6 +1504,15 @@
         const devId = btn.dataset.id;
         const dev = state.configuredDevices.find((d) => d.id === devId);
         if (dev) openManualDeviceModal(dev);
+      });
+    });
+
+    el.configuredDevicesList.querySelectorAll(".btn-retrust-device").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!window.confirm(`Trust the new certificate of ${btn.dataset.host}? Only do this if you reset or replaced the device.`)) return;
+        await safeFetchJson("api/devices/retrust", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ host: btn.dataset.host }) });
+        setTimeout(loadConfiguredDevices, 2500);
       });
     });
 
@@ -1579,7 +1590,7 @@
       }, 700);
     } else {
       if (el.manualDevFeedback) {
-        el.manualDevFeedback.innerHTML = `<span style="color:var(--danger);">${res.error || "Failed to save device"}</span>`;
+        el.manualDevFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(res.error || "Failed to save device")}</span>`;
       }
     }
   }
@@ -1680,10 +1691,10 @@
           await loadConfiguredDevices();
           setTimeout(() => switchTab("grid"), 1200);
         } else {
-          el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">${res.error || (res.data && res.data.error) || "Save failed"}</span>`;
+          el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(res.error || (res.data && res.data.error) || "Save failed")}</span>`;
         }
       } catch (err) {
-        el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+        el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
       }
     });
 
@@ -1694,12 +1705,12 @@
         const res = await safeFetchJson("api/status");
         if (res.ok && res.data && res.data.configured) {
           const d = res.data;
-          el.settingsFeedback.innerHTML = `<span style="color:var(--success);">✓ Surveillance Online! ${d.devices_count || 1} Device(s), ${d.channels_count} Channel(s)</span>`;
+          el.settingsFeedback.innerHTML = `<span style="color:var(--success);">✓ Surveillance Online! ${escapeHtml(d.devices_count || 1)} Device(s), ${escapeHtml(d.channels_count)} Channel(s)</span>`;
         } else {
-          el.settingsFeedback.innerHTML = `<span style="color:var(--warning);">Surveillance status: ${res.error || (res.data && res.data.message) || "Not connected"}</span>`;
+          el.settingsFeedback.innerHTML = `<span style="color:var(--warning);">Surveillance status: ${escapeHtml(res.error || (res.data && res.data.message) || "Not connected")}</span>`;
         }
       } catch (err) {
-        el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">Connection failed: ${err.message}</span>`;
+        el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">Connection failed: ${escapeHtml(err.message)}</span>`;
       }
     });
   }

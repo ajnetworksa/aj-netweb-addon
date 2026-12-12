@@ -34,7 +34,9 @@ from intercom_hikvision import HikvisionIntercomClient
 from intercom_smartstation import SmartStationClient, SmartStationError
 import sip_station
 
+import ajn_headers
 import ajn_license
+import ajn_tls
 import door_call
 import doorbell
 import panel_api
@@ -1596,6 +1598,10 @@ def start_event_listener():
 
 # ------------------------------------------------------------------ HTTP Handler
 class IntercomRequestHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        ajn_headers.add(self)          # CSP, nosniff, referrer policy on every answer
+        super().end_headers()
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=WWW_DIR, **kwargs)
 
@@ -1980,6 +1986,7 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                     if "password" in c:
                         c["password"] = "••••••••" if c["password"] else ""
                     c["online"] = c.get("id") in _door_clients
+                    c["cert_changed"] = ajn_tls.changed_for_host(c.get("host") or "")
                     if c.get("brand") == "smartstation":
                         c["secured"] = SIP.registered(c.get("id"))
                     safe_doors.append(c)
@@ -2542,6 +2549,17 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                 "hardware_dial": ok,
                 "message": f"Calling indoor station {target}...",
             })
+            return
+
+        if path == "/api/devices/retrust":
+            # "Trust new certificate": the station was reset or replaced and shows a new self-signed certificate
+            host = str(payload.get("host") or "")
+            if host not in {d.get("host") for d in _door_stations_list + _indoor_stations_list}:
+                self._send_json({"ok": False, "error": "Unknown device"}, status=400)
+                return
+            ajn_tls.forget(host)
+            threading.Thread(target=init_all_intercom_devices, daemon=True).start()
+            self._send_json({"ok": True})
             return
 
         if path == "/api/stations/secure":

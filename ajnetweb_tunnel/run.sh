@@ -256,7 +256,9 @@ EOF
 
 render_nginx() {
     local upstream="${HA_SCHEME}://homeassistant:${HA_PORT}"
-    local ssl_opts="" fwd_headers
+    local ssl_opts="" fwd_headers sec_headers
+    # repeated in each location: nginx drops server-level add_header lines in a location that has its own
+    sec_headers="add_header Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'\" always; add_header X-Content-Type-Options nosniff always; add_header Referrer-Policy same-origin always;"
     if [[ "$(cat "${PROXY_TRUST_FILE}" 2>/dev/null)" == "yes" ]]; then
         # The hub overwrote X-Real-IP with the true client address; frps appended itself to
         # X-Forwarded-For, so rebuild a clean single-hop header for Home Assistant.
@@ -297,11 +299,13 @@ http {
         location = /status.json {
             alias /tmp/ajn-www/status.json;
             add_header Cache-Control "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0";
+            ${sec_headers}
             expires -1;
         }
         location / {
             try_files \$uri /index.html;
             add_header Cache-Control "no-store, no-cache, must-revalidate";
+            ${sec_headers}
         }
     }
     server {

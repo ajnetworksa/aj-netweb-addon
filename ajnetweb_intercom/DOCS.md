@@ -227,6 +227,18 @@ the page then says *"Talk needs the secure address (https). Listening only for n
 - **AJ wall panels** are not affected: their call screen runs inside the app as a secure page.
 - The door station side (go2rtc, ISAPI, RTSP back-channel) does not need https.
 
+## Device certificates (https devices)
+
+Cameras, NVRs and door stations use self-signed certificates. The add-on remembers each device's certificate the
+first time it connects over https and refuses the device when it later shows a different one – otherwise anything on
+the network could pretend to be the device and collect its admin password.
+
+| You see | What to do |
+|---|---|
+| Badge **Certificate changed** on a device, log `Refusing <ip>:<port>: its certificate changed` | If you reset, updated or replaced the device: press **Trust new certificate**. If not, do not trust it – check what is on that address. |
+
+Plain http devices are not affected.
+
 ## Licence
 
 This add-on works only on a Home Assistant activated by AJ Netweb. Normally there is nothing to do here:

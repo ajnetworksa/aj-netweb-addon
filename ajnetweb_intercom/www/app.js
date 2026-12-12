@@ -909,7 +909,7 @@
         state.isListening = false;
         if (el.btnLiveListen) el.btnLiveListen.classList.remove("active");
         if (el.liveListenText) el.liveListenText.textContent = "Listen";
-        ajn.toast(`Live audio did not start: ${err.message}`, "danger");
+        ajn.toast(`Live audio did not start: ${escapeHtml(err.message)}`, "danger");
       }
     }
   }
@@ -946,7 +946,7 @@
           el.btnLiveTalk.classList.add("primary");
         }
         if (el.liveTalkText) el.liveTalkText.textContent = "Talk";
-        if (!err.insecure) ajn.toast(`Talk did not start: ${err.message}`, "danger");
+        if (!err.insecure) ajn.toast(`Talk did not start: ${escapeHtml(err.message)}`, "danger");
       }
     }
   }
@@ -1014,7 +1014,7 @@
     const div = document.createElement("div");
     div.className = `activity-item ${type}`;
     div.innerHTML = `
-      <span>${text}</span>
+      <span>${escapeHtml(text)}</span>
       <span style="color:var(--text-muted); font-size:0.75rem;">${timeStr}</span>
     `;
 
@@ -1162,16 +1162,16 @@
         const d = new Date(item.timestamp);
         const dateStr = d.toLocaleDateString("en-GB");
         const timeStr = d.toLocaleTimeString("en-GB");
-        const imgSrc = item.snapshot ? `api/visitors/image/${item.snapshot}` : "api/snapshot";
+        const imgSrc = escapeHtml(item.snapshot ? `api/visitors/image/${encodeURIComponent(item.snapshot)}` : "api/snapshot");
 
         return `
-        <div class="visitor-card" data-img="${imgSrc}" data-caption="${item.details || "Doorbell Ring"} (${dateStr} ${timeStr})">
+        <div class="visitor-card" data-img="${imgSrc}" data-caption="${escapeHtml(item.details || "Doorbell Ring")} (${dateStr} ${timeStr})">
           <div class="visitor-thumb">
             <img src="${imgSrc}" alt="Visitor Snapshot" loading="lazy">
           </div>
           <div class="visitor-meta">
             <div class="visitor-time">${timeStr} · ${dateStr}</div>
-            <div class="visitor-type">${item.details || "Doorbell Chime Event"}</div>
+            <div class="visitor-type">${escapeHtml(item.details || "Doorbell Chime Event")}</div>
           </div>
         </div>
       `;
@@ -1188,7 +1188,7 @@
   }
 
   function escapeHtml(str) {
-    if (!str) return "";
+    if (str == null) return "";
     return String(str)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -1209,7 +1209,7 @@
     } catch (err) {
       console.warn("QR render notice:", err);
     }
-    return `<div style="padding:40px 10px; font-family:monospace; font-size:1.4rem; font-weight:bold; color:#000;">${text}</div>`;
+    return `<div style="padding:40px 10px; font-family:monospace; font-size:1.4rem; font-weight:bold; color:#000;">${escapeHtml(text)}</div>`;
   }
 
   function formatTimeWindow(validFrom, validTo) {
@@ -1264,8 +1264,8 @@
               <div class="ajn-item-sub">${codes}</div>
             </div>
             ${badge}
-            <button class="ajn-btn small btn-view-pass" data-id="${item.id}">Show</button>
-            ${!isRevoked && !isExpired ? `<button class="ajn-btn small danger btn-revoke-pass" data-id="${item.id}" data-emp="${item.employee_no}">Delete</button>` : ""}
+            <button class="ajn-btn small btn-view-pass" data-id="${escapeHtml(item.id)}">Show</button>
+            ${!isRevoked && !isExpired ? `<button class="ajn-btn small danger btn-revoke-pass" data-id="${escapeHtml(item.id)}" data-emp="${escapeHtml(item.employee_no)}">Delete</button>` : ""}
           </div>`;
       }).join("");
 
@@ -1386,10 +1386,10 @@
             loadCredentials();
             openPassModal(data.credential);
           } else {
-            el.passFeedback.innerHTML = `<span style="color:var(--danger);">${data.error || res.error || "Failed to issue pass"}</span>`;
+            el.passFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(data.error || res.error || "Failed to issue pass")}</span>`;
           }
         } catch (err) {
-          el.passFeedback.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+          el.passFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
         } finally {
           el.btnIssuePass.disabled = false;
         }
@@ -1553,15 +1553,15 @@
         .map((d) => {
           const cleanName = d.replace(/^mobile_app_/, "").replace(/_/g, " ").toUpperCase();
           return `
-            <div class="device-chip" title="Active HA Notify Service: notify.${d}">
+            <div class="device-chip" title="Active HA Notify Service: notify.${escapeHtml(d)}">
               <span class="device-chip-dot"></span>
-              <span>📱 ${cleanName}</span>
+              <span>📱 ${escapeHtml(cleanName)}</span>
             </div>
           `;
         })
         .join("");
     } catch (err) {
-      el.pushDevicesList.innerHTML = `<span class="device-chip-empty" style="color:var(--danger);">Scan failed: ${err.message}</span>`;
+      el.pushDevicesList.innerHTML = `<span class="device-chip-empty" style="color:var(--danger);">Scan failed: ${escapeHtml(err.message)}</span>`;
     }
   }
 
@@ -1622,16 +1622,16 @@
           const d = res.data || {};
           if (res.ok && d.ok) {
             if (el.pushTestFeedback) {
-              el.pushTestFeedback.innerHTML = `<span style="color:var(--success);">✓ ${d.message || "Test ring sent!"}</span>`;
+              el.pushTestFeedback.innerHTML = `<span style="color:var(--success);">✓ ${escapeHtml(d.message || "Test ring sent!")}</span>`;
             }
           } else {
             if (el.pushTestFeedback) {
-              el.pushTestFeedback.innerHTML = `<span style="color:var(--danger);">${d.error || res.error || "Failed"}</span>`;
+              el.pushTestFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(d.error || res.error || "Failed")}</span>`;
             }
           }
         } catch (err) {
           if (el.pushTestFeedback) {
-            el.pushTestFeedback.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+            el.pushTestFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
           }
         }
       });
@@ -1668,10 +1668,10 @@
           await checkStatus();
           setTimeout(() => switchTab("live"), 1200);
         } else {
-          el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">${data.error || res.error || "Save failed"}</span>`;
+          el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(data.error || res.error || "Save failed")}</span>`;
         }
       } catch (err) {
-        el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+        el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
       }
     });
 
@@ -1682,12 +1682,12 @@
         const res = await safeFetchJson("api/status");
         const d = res.data || {};
         if (d.configured) {
-          el.settingsFeedback.innerHTML = `<span style="color:var(--success);">✓ Door Station Online! Brand: ${d.brand}, Model: ${d.device_info?.model || "VTO"}</span>`;
+          el.settingsFeedback.innerHTML = `<span style="color:var(--success);">✓ Door Station Online! Brand: ${escapeHtml(d.brand)}, Model: ${escapeHtml(d.device_info?.model || "VTO")}</span>`;
         } else {
-          el.settingsFeedback.innerHTML = `<span style="color:var(--warning);">Response: ${d.message || "Ready"}</span>`;
+          el.settingsFeedback.innerHTML = `<span style="color:var(--warning);">Response: ${escapeHtml(d.message || "Ready")}</span>`;
         }
       } catch (err) {
-        el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">Connection failed: ${err.message}</span>`;
+        el.settingsFeedback.innerHTML = `<span style="color:var(--danger);">Connection failed: ${escapeHtml(err.message)}</span>`;
       }
     });
   }
@@ -1801,7 +1801,7 @@
         if (el.discoverDeviceList) {
           el.discoverDeviceList.innerHTML = `
             <div class="scanning-placeholder">
-              <p style="color:var(--danger);">Scan failed: ${res.error || "No response"}</p>
+              <p style="color:var(--danger);">Scan failed: ${escapeHtml(res.error || "No response")}</p>
             </div>
           `;
         }
@@ -1810,7 +1810,7 @@
       if (el.discoverDeviceList) {
         el.discoverDeviceList.innerHTML = `
           <div class="scanning-placeholder">
-            <p style="color:var(--danger);">Scan error: ${e.message}</p>
+            <p style="color:var(--danger);">Scan error: ${escapeHtml(e.message)}</p>
           </div>
         `;
       }
@@ -1906,7 +1906,7 @@
               </div>
               <div class="detail-item">
                 <span>Ports</span>
-                <b>HTTP ${d.http_port || 80} / RTSP ${d.rtsp_port || 554}</b>
+                <b>HTTP ${escapeHtml(d.http_port || 80)} / RTSP ${escapeHtml(d.rtsp_port || 554)}</b>
               </div>
               <div class="detail-item">
                 <span>Firmware / Protocol</span>
@@ -2072,7 +2072,7 @@
           category: d.category || "door_station",
           http_port: d.http_port || 80,
           rtsp_port: d.rtsp_port || 554,
-          name: `${d.brand} ${d.model || d.ip}`,
+          name: `${escapeHtml(d.brand)} ${d.model || d.ip}`,
         })),
         default_username: username,
         default_password: password,
@@ -2109,7 +2109,7 @@
         switchTab("live");
       }, 900);
     } else {
-      el.adoptFeedback.innerHTML = `<span style="color:var(--danger);">${res.error || (res.data && res.data.error) || "Adoption failed"}</span>`;
+      el.adoptFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(res.error || (res.data && res.data.error) || "Adoption failed")}</span>`;
     }
 
     if (btnSubmit) {
@@ -2241,12 +2241,14 @@
               <div class="dev-item-icon">🚪</div>
               <div class="dev-item-details">
                 <b>${escapeHtml(d.name || "Door Station")}</b>
-                <span>${escapeHtml(d.host)}:${d.http_port || 80} &bull; Relay 1: ${escapeHtml(d.door_1_name || "Door 1")} &bull; Relay 2: ${escapeHtml(d.door_2_name || "Door 2")}</span>
+                <span>${escapeHtml(d.host)}:${escapeHtml(d.http_port || 80)} &bull; Relay 1: ${escapeHtml(d.door_1_name || "Door 1")} &bull; Relay 2: ${escapeHtml(d.door_2_name || "Door 2")}</span>
               </div>
             </div>
             <div class="dev-item-actions">
               <span class="${brandPillClass}">${escapeHtml(BRAND_LABEL[d.brand] || (d.brand || "auto").toUpperCase())}</span>
               <span class="badge ${d.online !== false ? "success" : "danger"}">${d.online !== false ? "● Online" : "○ Offline"}</span>
+              ${d.cert_changed ? `<span class="badge danger" title="The station shows a different certificate than before. If it was reset or replaced, trust the new one; otherwise someone may be pretending to be it.">Certificate changed</span>
+              <button class="secondary-btn btn-retrust-station admin-only" data-host="${escapeHtml(d.host)}" style="padding:4px 8px; font-size:0.75rem;">Trust new certificate</button>` : ""}
               ${d.brand === "smartstation" ? `<span class="badge ${d.secured ? "success" : "danger"}">${d.secured ? "Secured" : "Not secured"}</span>
               <button class="secondary-btn btn-secure-station admin-only" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem;">Secure</button>` : ""}
               <button class="secondary-btn btn-edit-door-station admin-only" data-id="${escapeHtml(d.id)}" style="padding:4px 8px; font-size:0.75rem;">Edit</button>
@@ -2261,6 +2263,16 @@
       btn.addEventListener("click", () => {
         const st = state.doorStations.find((d) => d.id === btn.dataset.id);
         if (st) openManualStationModal("door_station", st);
+      });
+    });
+
+    el.configuredDoorStationsList.querySelectorAll(".btn-retrust-station").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!(await ajn.confirm(`Trust the new certificate of ${btn.dataset.host}? Only do this if you reset or replaced the station.`))) return;
+        await safeFetchJson("api/devices/retrust", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ host: btn.dataset.host }) });
+        ajn.toast("New certificate trusted", "ok");
+        setTimeout(loadConfiguredStations, 2500);
       });
     });
 
@@ -2297,7 +2309,7 @@
               <div class="dev-item-icon">📟</div>
               <div class="dev-item-details">
                 <b>${escapeHtml(d.name || "Indoor Touch Display")}</b>
-                <span>${escapeHtml(d.host)}:${d.http_port || 80} &bull; Room: <b>${escapeHtml(d.room || "Villa")}</b> &bull; Model: ${escapeHtml(d.model || "Touch Screen")}</span>
+                <span>${escapeHtml(d.host)}:${escapeHtml(d.http_port || 80)} &bull; Room: <b>${escapeHtml(d.room || "Villa")}</b> &bull; Model: ${escapeHtml(d.model || "Touch Screen")}</span>
               </div>
             </div>
             <div class="dev-item-actions">
@@ -2493,7 +2505,7 @@
       }, 700);
     } else {
       if (el.manualStationFeedback) {
-        el.manualStationFeedback.innerHTML = `<span style="color:var(--danger);">${res.error || "Failed to save station"}</span>`;
+        el.manualStationFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(res.error || "Failed to save station")}</span>`;
       }
     }
   }
@@ -2512,7 +2524,7 @@
       await loadConfiguredStations();
       await checkStatus();
     } else {
-      ajn.toast(`The station could not be removed: ${res.error || "no answer"}`, "danger");
+      ajn.toast(`The station could not be removed: ${escapeHtml(res.error || "no answer")}`, "danger");
     }
   }
 
@@ -2767,7 +2779,7 @@
             Ring Panel
           </button>
           <button type="button" class="btn-room-page" data-name="${escapeHtml(d.name)}" title="Send Quick Page">📢 Page</button>`
-        : `<button type="button" class="btn-room-call" data-id="${d.id}" data-name="${escapeHtml(d.name)}">
+        : `<button type="button" class="btn-room-call" data-id="${escapeHtml(d.id)}" data-name="${escapeHtml(d.name)}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
             Call Room
           </button>
@@ -2993,12 +3005,12 @@
         if (el.broadcastInput) el.broadcastInput.value = "";
       } else {
         if (el.broadcastFeedback) {
-          el.broadcastFeedback.innerHTML = `<span style="color:var(--danger);">${data.error || res.error || "Failed"}</span>`;
+          el.broadcastFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(data.error || res.error || "Failed")}</span>`;
         }
       }
     } catch (err) {
       if (el.broadcastFeedback) {
-        el.broadcastFeedback.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+        el.broadcastFeedback.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
       }
     } finally {
       setTimeout(() => {
@@ -3041,7 +3053,7 @@
       const data = res.data || {};
       ajn.toast(res.ok && data.ok ? `Calling indoor station ${unitNo}…` : `Indoor station ${unitNo} did not answer`, res.ok && data.ok ? "ok" : "warn");
     } catch (e) {
-      ajn.toast(`Indoor station ${unitNo} could not be called: ${e.message}`, "danger");
+      ajn.toast(`Indoor station ${unitNo} could not be called: ${escapeHtml(e.message)}`, "danger");
     }
   }
 
