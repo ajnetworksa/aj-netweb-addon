@@ -23,7 +23,9 @@ without opening ports on your router.
    web_rtc: !include ajnetweb/web_rtc.yaml
    ```
 
-   If you already have an `http:` section, merge the keys into it.
+   If you already have an `http:` section, merge the keys into it. Without these lines remote access still works
+   (since 1.5.4), but Home Assistant cannot see who visits; the add-on switches over by itself within about 5 minutes
+   after you add them and restart Home Assistant.
 5. **Settings → System → Network → Home Assistant URL → Internet:** enter your remote address.
 6. In the Home Assistant Companion app, the same address is used automatically when you're away.
 
@@ -76,6 +78,12 @@ immediately. Turning access back **on** is only possible here, in this app's con
 do it remotely.
 
 ## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| Remote address gives **400 Bad Request** | Remote Access older than 1.5.4 and no `http:` lines: update the add-on, or add the `http:` lines above and restart Home Assistant |
+| Log: `local https: the AJ Netweb server does not offer it yet` | the AJ Netweb server is older than this add-on – update the server (Local HTTPS part); remote access is not affected |
+
 
 | Log message | What to do |
 |---|---|

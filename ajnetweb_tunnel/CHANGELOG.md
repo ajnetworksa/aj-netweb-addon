@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.4 - No more 400 Bad Request on the remote address
+- **Fix:** when `configuration.yaml` had no `http: use_x_forwarded_for / trusted_proxies` lines (for example right after
+  a fresh install), every visit to the remote address got **400 Bad Request**. The add-on now checks whether Home
+  Assistant trusts it as a proxy and only then passes the visitor's address; otherwise it passes none, so remote
+  access works anyway. It re-checks every ~5 minutes and switches by itself when you add the lines.
+- The log warning now says that remote access works but Home Assistant cannot see the visitors' addresses.
+- `local https: HTTP Error 404` every 10 minutes is replaced by one line: the AJ Netweb server does not offer local
+  HTTPS yet (server update needed); asked again every 6 hours.
+
 ## 1.5.3 - Version Bumped
 - Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
 
