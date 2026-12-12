@@ -18,6 +18,7 @@ umask 077
 readonly DATA=/data/ajn
 readonly NGX_CONF=/tmp/ajn-nginx.conf
 readonly LOCAL_PORT=18123
+readonly PROXY_TRUST_FILE=/tmp/ajn-proxy-trusted
 readonly AGENT_VERSION="${AJN_AGENT_VERSION:-1.4.0}"
 export AGENT_VERSION
 mkdir -p "${DATA}" && chmod 700 "${DATA}"
@@ -255,7 +256,20 @@ EOF
 
 render_nginx() {
     local upstream="${HA_SCHEME}://homeassistant:${HA_PORT}"
-    local ssl_opts=""
+    local ssl_opts="" fwd_headers
+    if [[ "$(cat "${PROXY_TRUST_FILE}" 2>/dev/null)" == "yes" ]]; then
+        # The hub overwrote X-Real-IP with the true client address; frps appended itself to
+        # X-Forwarded-For, so rebuild a clean single-hop header for Home Assistant.
+        fwd_headers='proxy_set_header X-Forwarded-For $http_x_real_ip;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host $host;'
+    else
+        # Home Assistant does not trust this add-on as a proxy: any X-Forwarded-For makes it answer
+        # "400 Bad Request" to every remote visit, so send none (HA then sees this add-on as the visitor).
+        fwd_headers='proxy_set_header X-Forwarded-For "";
+            proxy_set_header X-Forwarded-Proto "";
+            proxy_set_header X-Forwarded-Host "";'
+    fi
     [[ "${HA_SCHEME}" == https ]] && ssl_opts="proxy_ssl_verify off; proxy_ssl_server_name off;"
     cat > "${NGX_CONF}" <<EOF
 user root;
@@ -299,11 +313,7 @@ http {
             proxy_set_header Host \$host;
             proxy_set_header Upgrade \$http_upgrade;
             proxy_set_header Connection \$connection_upgrade;
-            # The hub overwrote X-Real-IP with the true client address; frps appended itself to
-            # X-Forwarded-For, so rebuild a clean single-hop header for Home Assistant.
-            proxy_set_header X-Forwarded-For \$http_x_real_ip;
-            proxy_set_header X-Forwarded-Proto https;
-            proxy_set_header X-Forwarded-Host \$host;
+            ${fwd_headers}
             proxy_set_header X-Real-IP "";
             proxy_set_header X-Request-ID "";
             proxy_buffering off;
@@ -346,19 +356,34 @@ write_webrtc_config() {
     fi
 }
 
-check_reverse_proxy_config() {
-    # HA answers 400 when it receives X-Forwarded-For from a proxy it does not trust.
+ha_trust_state() {
+    # yes = HA trusts this add-on as a proxy, no = it answers 400 to a forwarded header, unknown = not reachable
     local code
     code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 -H 'X-Forwarded-For: 198.51.100.7' \
             "${HA_SCHEME}://homeassistant:${HA_PORT}/manifest.json" 2>/dev/null || echo 000)"
-    if [[ "${code}" == "400" ]]; then
+    case "${code}" in
+        400) echo no ;;
+        200) echo yes ;;
+        *)   echo unknown ;;
+    esac
+}
+
+check_reverse_proxy_config() {
+    # HA answers 400 when it receives X-Forwarded-For from a proxy it does not trust.
+    local trust
+    trust="$(ha_trust_state)"
+    # unknown (HA still starting): no forwarded headers - remote access works either way
+    [[ "${trust}" == "yes" ]] && echo yes > "${PROXY_TRUST_FILE}" || echo no > "${PROXY_TRUST_FILE}"
+    if [[ "${trust}" == "no" ]]; then
+        bashio::log.warning "Remote access works, but Home Assistant sees every remote visit as coming from this add-on."
         bashio::log.warning "Home Assistant is not configured to trust this add-on as a reverse proxy."
         bashio::log.warning "Add to configuration.yaml and restart Home Assistant:"
         bashio::log.warning "  http:"
         bashio::log.warning "    use_x_forwarded_for: true"
         bashio::log.warning "    trusted_proxies:"
         bashio::log.warning "      - 172.30.33.0/24"
-    elif [[ "${code}" == "200" ]]; then
+        bashio::log.warning "Then Home Assistant shows the real visitor addresses (the add-on picks it up by itself)."
+    elif [[ "${trust}" == "yes" ]]; then
         bashio::log.info "Home Assistant reverse-proxy settings OK (real visitor IPs will be shown)"
     fi
 }
@@ -405,8 +430,19 @@ heartbeat_loop() {
     local interval started now code status up
     interval="$(state '.heartbeat_interval // 60')"
     started="$(date +%s)"
+    local beats=0 trust
     while true; do
         sleep "${interval}"
+        beats=$((beats + 1))
+        # every ~5 min: did the owner add (or remove) trusted_proxies? switch the forwarded headers to match
+        if (( beats % 5 == 0 )); then
+            trust="$(ha_trust_state)"
+            if [[ "${trust}" != unknown && "${trust}" != "$(cat "${PROXY_TRUST_FILE}" 2>/dev/null)" ]]; then
+                echo "${trust}" > "${PROXY_TRUST_FILE}"
+                render_nginx && nginx -s reload -c "${NGX_CONF}" 2>/dev/null \
+                    && bashio::log.info "Home Assistant proxy trust is now '${trust}' - remote headers updated"
+            fi
+        fi
         [[ -s "${DATA}/client.crt" ]] || continue
         now="$(date +%s)"
         up=false

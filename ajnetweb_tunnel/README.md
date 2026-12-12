@@ -30,7 +30,7 @@ web_rtc: !include ajnetweb/web_rtc.yaml
 
 | Log warning | Why it matters |
 |---|---|
-| `Home Assistant is not configured to trust this add-on as a reverse proxy` | Without the `http:` lines Home Assistant sees every remote visitor as this add-on: no real visitor IPs, and login protection (IP bans) cannot work. |
+| `Remote access works, but Home Assistant sees every remote visit as coming from this add-on` | Without the `http:` lines remote access still works (since 1.5.4 – before it gave *400 Bad Request*), but Home Assistant sees every remote visitor as this add-on: no real visitor IPs, and a ban after wrong passwords would lock out every remote user. The add-on notices the change by itself within about 5 minutes. |
 | `Add this line to configuration.yaml … web_rtc: !include ajnetweb/web_rtc.yaml` | Without it, live cameras and the intercom only work on Wi-Fi at home, not on mobile data. |
 
 If you already have an `http:` section, merge the keys into it. See the **Documentation** tab for the full setup.

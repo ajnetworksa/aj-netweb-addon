@@ -383,7 +383,15 @@ def loop(server, supervisor, enabled_fn, log) -> None:
         try:
             wait = tick(server, supervisor, enabled_fn(), log)
         except Exception as e:  # noqa: BLE001 - never take the agent down
-            log(f"local https: {e}")
-            _set(status="error", message=str(e)[:200])
-            wait = 600
+            if getattr(e, "code", None) == 404 or "HTTP Error 404" in str(e):
+                # the AJ Netweb server is older than this agent: say it once, ask again every 6 h
+                if _status.get("status") != "unsupported":
+                    log("local https: the AJ Netweb server does not offer it yet (server update needed) - "
+                        "remote access is not affected")
+                _set(status="unsupported", message="The AJ Netweb server does not offer local HTTPS yet")
+                wait = 6 * 3600
+            else:
+                log(f"local https: {e}")
+                _set(status="error", message=str(e)[:200])
+                wait = 600
         time.sleep(wait)

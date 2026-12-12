@@ -16,8 +16,24 @@ Versions at the time of writing:
 | Intercom & Door Station | 1.12.0 |
 | CCTV & NVR Studio | 1.5.3 |
 | Room & Guest Pass Studio | 1.5.1 |
-| Remote Access | 1.5.1 |
+| Remote Access | 1.5.4 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Remote Access 1.5.4 – no more 400 Bad Request
+
+**Asked for:** after a fresh Pi install the tunnel connected but the remote address answered *400 Bad Request*.
+
+**Found:** the remote proxy always sent `X-Forwarded-For`; Home Assistant answers 400 to that header from a proxy that
+is not in `trusted_proxies` (fresh `configuration.yaml`). `local https: HTTP Error 404` = the platform server does not
+have the Local HTTPS endpoint yet (platform PRs #5–#7 not merged/deployed).
+
+**Done:** forwarded headers only when HA trusts the add-on (checked at start and every ~5 min, nginx reloaded on
+change); one log line instead of a 404 every 10 min.
+
+**Decision:** working remote access beats real visitor IPs; the warning tells the owner what is lost without the
+`http:` lines (IP bans would hit everyone).
 
 ---
 
