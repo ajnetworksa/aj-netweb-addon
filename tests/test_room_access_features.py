@@ -91,3 +91,13 @@ def test_refresh_keeps_last_known_users_and_areas(load_addon_module, monkeypatch
     srv.refresh_ha_metadata(force=True)
     assert srv._ha_cache["users"][0]["id"] == "u1" and srv._ha_cache["areas"] == [{"area_id": "majlis"}]
     assert srv._ha_cache["complete"]
+
+
+def test_scenes_feature(feats):
+    """O19: scenes per panel/user - rooms | all | [scene / script ids]; anything else is dropped."""
+    assert feats.clean({"scenes": "all"}) == {"scenes": "all"}
+    assert feats.clean({"scenes": "rooms"}) == {"scenes": "rooms"}
+    assert feats.clean({"scenes": "none"}) == {}
+    assert feats.clean({"scenes": ["scene.good_night", "script.movie", "automation.x", "scene.good_night", 3]}) == \
+        {"scenes": ["scene.good_night", "script.movie"]}
+    assert feats.clean({"scenes": []}) == {"scenes": []}

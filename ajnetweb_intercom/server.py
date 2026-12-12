@@ -383,6 +383,26 @@ class HomeAssistantAdapter:
 HA = HomeAssistantAdapter()
 
 
+_snap_cache = {}           # station id -> (time, jpeg): many panels polling every 1-5 s cost one request a second
+_snap_lock = threading.Lock()
+SNAPSHOT_MAX_AGE = 1.0
+
+
+def cached_door_snapshot(station_id):
+    client, _brand, dev = resolve_door_station(station_id)
+    if not client:
+        return None
+    key = (dev or {}).get("id") or "default"
+    with _snap_lock:
+        hit = _snap_cache.get(key)
+        if hit and time.time() - hit[0] < SNAPSHOT_MAX_AGE:
+            return hit[1]
+        img = client.get_snapshot()       # under the lock: parallel panels wait for this one request
+        if img:
+            _snap_cache[key] = (time.time(), img)
+        return img
+
+
 def on_sip_ring(station_id: str):
     """A secured smart station calls the add-on's registrar: same ring as from any other station."""
     with _state_lock:
@@ -1686,6 +1706,9 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             for st in stations:
                 cl = _door_clients.get(st["id"], {}).get("client")
                 st["talk"] = talk and (cl.can_talk() if hasattr(cl, "can_talk") else True)
+                # O20: "live" = /door/snapshot is a fresh frame (fine every 1-5 s); "last_event" = the picture of
+                # the last visitor only (smart stations) - use /door/webrtc for a live picture there
+                st["snapshot"] = "last_event" if st["brand"] == "smartstation" else "live"
             names = doorbell.door_names(dict(_config_cache))
             self._send_json({"ok": True, "api": panel_api.API_VERSION, "user": user, "display_id": me,
                              "allow": perms, "doors": [{"door": n, "name": names[n]} for n in perms["open_doors"]],
@@ -1696,8 +1719,7 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             self._panel_events(me, user)
             return
         if route == ("GET", "/door/snapshot"):
-            client = resolve_door_station(query.get("station_id", [None])[0])[0]
-            img = client.get_snapshot() if client else None
+            img = cached_door_snapshot(query.get("station_id", [None])[0])
             if img:
                 self._send_image(img)
             else:

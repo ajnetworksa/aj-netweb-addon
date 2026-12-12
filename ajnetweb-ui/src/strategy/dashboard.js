@@ -35,6 +35,7 @@
 //             door_station: false  -> no doorbell popup, no doorbell in the bell, open/answer helpers hidden
 //             open_doors: [1, 2]   -> only these doors' Open buttons / helpers ([] = none; default all)
 //             notifications: all | rooms | none   (the bell: whole house, the user's rooms, or no bell)
+//             scenes: rooms | all | [scene / script ids]   (default rooms = the scenes + scripts of the user's rooms)
 //           intercom has nothing to switch on the dashboard.
 //   house_modes: { entity, names: { away: "Out" }, icons: {...}, confirm: [away, night] } | false   house modes
 //           chip row ("modes" band). Default: shown when input_select.ajnetweb_house_mode exists (the Dashboard
@@ -116,8 +117,15 @@ export async function generateDashboard(config, rawHass) {
   // room order from the Studio (drag and drop); rooms not in the list keep their place after it
   const roomOrder = [...(scope && scope.home ? [scope.home] : []), ...(Array.isArray(cfg.room_order) ? cfg.room_order : [])];
   const rank = (r, i) => { const k = roomOrder.indexOf(r.id); return k >= 0 ? k : 1000 + i; };
-  const rooms = roomOrder.length
+  const sorted = roomOrder.length
     ? model.rooms.map((r, i) => [r, rank(r, i)]).sort((a, b) => a[1] - b[1]).map(([r]) => r) : model.rooms;
+  // scenes this user may run (C2 features.scenes, O19): [ids] = exactly these, "all" = every scene of the house,
+  // missing / "rooms" = the scenes and scripts of the user's rooms (as before)
+  const sceneList = Array.isArray(feats.scenes) ? new Set(feats.scenes) : null;
+  const rooms = sceneList
+    ? sorted.map((r) => ({ ...r, scenes: r.scenes.filter((e) => sceneList.has(e.entity_id)),
+                          scripts: r.scripts.filter((e) => sceneList.has(e.entity_id)) }))
+    : sorted;
   // "My cards": a normal HA dashboard edited with HA's own visual editor; its first view is merged into
   // Home / Wall Panel, its other views become extra pages here (see docs/02 "My cards")
   let custom = null;
@@ -429,12 +437,15 @@ export async function generateDashboard(config, rawHass) {
     // house modes: Home / Away / Night / Guests - whole-house, so not for room-scoped users
     built.modes = modes ? band([withLang({ type: "custom:ajnetweb-modes-card", ...modes, grid_options: { columns: "full" } })]) : null;
     // scenes + house-wide buttons (all lights off, AC off, shades, add-on shortcuts)
-    const scenes = all("scenes");
+    const scenes = sceneList
+      ? [...sceneList].filter((id) => /^(scene|script)\./.test(id) && hass.states[id])
+        .map((id) => ({ entity_id: id, domain: id.split(".")[0], full_name: hass.states[id].attributes.friendly_name || id }))
+      : feats.scenes === "all" ? whole().rooms.flatMap((r) => r.scenes) : all("scenes");
     const sceneCards = [];
     if (scenes.length) {
       sceneCards.push(heading(t("scenes"), "mdi:palette"),
         actions(scenes.slice(0, 12).map((e) => ({ name: e.full_name, icon: (hass.states[e.entity_id].attributes.icon) || "mdi:palette",
-                                                    action: "scene.turn_on", target: { entity_id: e.entity_id } })), "chips"));
+                                                    action: `${e.domain || "scene"}.turn_on`, target: { entity_id: e.entity_id } })), "chips"));
     }
     const acts = actions([...(cfg.shortcuts || []), lightsOff(), acOff(), ...shades()], "chips");
     if (acts) sceneCards.push(...(scenes.length ? [] : [heading(t("quick_actions"), "mdi:gesture-tap-button")]), acts);

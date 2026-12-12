@@ -568,6 +568,8 @@
     const cams = state.matrixCameras || [];
     const doors = state.matrixDoors || [];
     const camMode = Array.isArray(f.cameras) ? "pick" : f.cameras || "";
+    const scenes = state.matrixScenes || [];
+    const sceneMode = Array.isArray(f.scenes) ? "pick" : f.scenes || "";
     const doorMode = Array.isArray(f.open_doors) ? (f.open_doors.length ? "pick" : "none") : "";
     const bool = (v) => (v === true ? "true" : v === false ? "false" : "");
     return `
@@ -582,6 +584,10 @@
           .map((d) => `<label class="feat-chip"><input type="checkbox" value="${d.door}" ${Array.isArray(f.open_doors) && f.open_doors.includes(d.door) ? "checked" : ""}> ${escHtml(d.name || "Door " + d.door)}</label>`)
           .join("")}</div>
         <label>Intercom (talk, room calls) ${featSelect("intercom", bool(f.intercom), [["", "Default"], ["true", "On"], ["false", "Off"]])}</label>
+        <label>Scenes ${featSelect("scenes", sceneMode, [["", "Default (scenes of its rooms)"], ["all", "All scenes"], ["rooms", "Scenes of its rooms"], ["pick", "Choose scenes…"]])}</label>
+        <div class="feat-pick" data-pick="scenes" ${sceneMode === "pick" ? "" : "hidden"}>${scenes.length ? scenes
+          .map((c) => `<label class="feat-chip"><input type="checkbox" value="${escHtml(c.id)}" ${Array.isArray(f.scenes) && f.scenes.includes(c.id) ? "checked" : ""}> ${escHtml(c.name)}</label>`)
+          .join("") : "<small>No scenes or scripts in Home Assistant yet.</small>"}</div>
         <label>Notifications ${featSelect("notifications", f.notifications || "", [["", "Default (its rooms + alarms)"], ["all", "All"], ["rooms", "Its rooms"], ["none", "None"]])}</label>
       </div>`;
   }
@@ -593,6 +599,9 @@
     const cams = val("cameras");
     if (cams === "pick") out.cameras = picked("cameras");
     else if (cams) out.cameras = cams;
+    const sc = val("scenes");
+    if (sc === "pick") out.scenes = picked("scenes");
+    else if (sc) out.scenes = sc;
     const doors = val("open_doors");
     if (doors === "none") out.open_doors = [];
     else if (doors === "pick") out.open_doors = picked("open_doors").map(Number);
@@ -608,6 +617,7 @@
       const data = res.data || {};
       state.matrix = data.users || [];
       state.matrixCameras = data.cameras || [];
+      state.matrixScenes = data.scenes || [];
       state.matrixDoors = data.doors || [];
       const areas = data.areas || state.areas;
 
@@ -616,7 +626,7 @@
       areas.forEach((a) => {
         headerHtml += `<th>${escHtml(a.name)}</th>`;
       });
-      headerHtml += `<th title="What a wall panel (or person) may use beyond its rooms: cameras, door station, which doors it may open, intercom, notifications.">Panel features</th>`;
+      headerHtml += `<th title="What a wall panel (or person) may use beyond its rooms: cameras, door station, which doors it may open, intercom, scenes, notifications.">Panel features</th>`;
       el.matrixHeaderRow.innerHTML = headerHtml;
 
       // Render Table Rows
@@ -661,7 +671,7 @@
       }));
       el.matrixBody.querySelectorAll(".feat-grid").forEach((box) => box.addEventListener("change", (ev) => {
         const k = ev.target.dataset && ev.target.dataset.k;
-        if (k === "cameras" || k === "open_doors") {
+        if (k === "cameras" || k === "open_doors" || k === "scenes") {
           const pick = box.querySelector(`[data-pick="${k}"]`);
           if (pick) pick.hidden = ev.target.value !== "pick";
         }
