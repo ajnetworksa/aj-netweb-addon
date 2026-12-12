@@ -1,5 +1,9 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.23.1 - Security headers
+- Every page and answer now carries a Content-Security-Policy (scripts only from the add-on itself, no inline code,
+  page only inside Home Assistant), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+
 ## 3.23.0 - Dashboard follows the Room Access scenes setting
 - The Home / Wall Panel scenes row and the room pages follow Room Access *Scenes* (`features.scenes`): picked
   scenes and scripts (also from other rooms), all scenes of the house, or – as before – the scenes of the user's rooms.

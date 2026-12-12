@@ -3,6 +3,7 @@ Dahua & Amcrest VTO Video Intercom & Door Station CGI Client
 Supports Remote Door Release, Call Status Monitoring, Event Attachment & Snapshots.
 """
 
+import ajn_tls
 import logging
 import re
 import urllib.parse
@@ -42,11 +43,11 @@ class DahuaIntercomClient:
     def _get_session(self):
         if self._session is None:
             self._session = requests.Session()
-            self._session.verify = False
             self._session.auth = HTTPDigestAuth(self.username, self.password)
             adapter = requests.adapters.HTTPAdapter(pool_connections=16, pool_maxsize=16)
             self._session.mount("http://", adapter)
-            self._session.mount("https://", adapter)
+            # self-signed device certificate: pinned on first use instead of "verify off" (ajn_tls)
+            ajn_tls.pin_session(self._session, pool_connections=16, pool_maxsize=16)
         return self._session
 
     def _request(self, method: str, path: str, params=None, data=None, timeout=None, stream=False):

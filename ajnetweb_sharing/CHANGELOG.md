@@ -1,5 +1,15 @@
 # Changelog - AJ Netweb Room & Guest Pass Studio
 
+## 1.6.1 - Escaped names in the guest portal and the Studio; offline QR print; security headers
+- **Security:** room, device and guest names, pass details, audit entries and error texts were put into the guest
+  portal and the Studio as HTML. A name with markup could run script in a guest's phone or in the admin page. All of
+  it is now shown as text.
+- **Privacy:** *Print welcome card* sent the guest link (which is the key to the room) to an outside QR-code service.
+  The card now uses the QR code drawn in the page.
+- The guest portal's script moved out of the page (`guest.js`).
+- Every page and answer now carries a Content-Security-Policy (scripts only from the add-on itself, no inline code,
+  page only inside Home Assistant), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+
 ## 1.6.0 - Scenes per panel and user in the Room Access matrix
 - *Panel features* has a new **Scenes** choice per user: scenes of its rooms (default), all scenes, or picked scenes
   and scripts (also from other rooms). Published as `users.<id>.features.scenes` (INTEGRATION.md C2, O19); AJ wall

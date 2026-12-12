@@ -70,6 +70,18 @@ add-on's port 8098 stays closed to the network (it answers only Home Assistant a
 - Which panel may see which camera: Room & Guest Pass -> User Room Matrix -> *Panel features*.
 - Already have the same cameras in Home Assistant (Hikvision/ONVIF integration)? Leave the option off.
 
+## Device certificates (https devices)
+
+Cameras, NVRs and door stations use self-signed certificates. The add-on remembers each device's certificate the
+first time it connects over https and refuses the device when it later shows a different one – otherwise anything on
+the network could pretend to be the device and collect its admin password.
+
+| You see | What to do |
+|---|---|
+| Badge **Certificate changed** on a device, log `Refusing <ip>:<port>: its certificate changed` | If you reset, updated or replaced the device: press **Trust new certificate**. If not, do not trust it – check what is on that address. |
+
+Plain http devices are not affected.
+
 ## Licence
 
 This add-on works only on a Home Assistant activated by AJ Netweb. Normally there is nothing to do here:

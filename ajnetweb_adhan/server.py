@@ -29,6 +29,7 @@ import player
 import prayer
 import precool
 
+import ajn_headers
 import ajn_license
 
 LICENSE = ajn_license.License("adhan", "AJ Netweb Prayer & Adhan")
@@ -464,6 +465,10 @@ class Server(ThreadingMixIn, HTTPServer):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        ajn_headers.add(self)          # CSP, nosniff, referrer policy on every answer
+        super().end_headers()
+
     def __init__(self, *a, **k):
         super().__init__(*a, directory=WWW, **k)
 

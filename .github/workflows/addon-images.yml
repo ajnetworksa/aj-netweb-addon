@@ -38,6 +38,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Releases must enforce licences (public key set, copies identical)
+        run: python3 tools/check_license_build.py --release
       - id: plan
         env:
           INPUT: ${{ github.event.inputs.addons }}

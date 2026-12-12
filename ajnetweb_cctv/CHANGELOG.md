@@ -1,5 +1,14 @@
 # Changelog - AJ Netweb CCTV & NVR Studio
 
+## 1.6.0 - Device certificates pinned; security headers
+- **Security:** https NVRs and cameras were connected with certificate checks off, so a device on the network could
+  pretend to be the NVR and collect its password. The add-on now remembers each device's certificate on the first
+  connection and refuses a different one ("Certificate changed" badge, *Trust new certificate* button after a reset or
+  replacement).
+- Device names, recording details and error texts are escaped before they are shown.
+- Every page and answer now carries a Content-Security-Policy (scripts only from the add-on itself, no inline code,
+  page only inside Home Assistant), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+
 ## 1.5.5 - Version Bumped
 - Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
 

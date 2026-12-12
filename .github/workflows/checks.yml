@@ -35,6 +35,8 @@ jobs:
         run: ruff check --output-format github .
       - name: Tests (pytest)
         run: pytest -q tests
+      - name: Licence copies match licensing/ajn_license.py
+        run: python3 tools/check_license_build.py
 
   web:
     runs-on: ubuntu-latest

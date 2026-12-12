@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.5 - Security headers on the sidebar page
+- The AJ Netweb sidebar page carries a Content-Security-Policy, `nosniff` and `Referrer-Policy`; its script moved
+  out of the page (`status.js`).
+
 ## 1.5.4 - No more 400 Bad Request on the remote address
 - **Fix:** when `configuration.yaml` had no `http: use_x_forwarded_for / trusted_proxies` lines (for example right after
   a fresh install), every visit to the remote address got **400 Bad Request**. The add-on now checks whether Home

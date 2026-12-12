@@ -1,5 +1,9 @@
 # Changelog - AJ Netweb Prayer & Adhan
 
+## 1.4.6 - Security headers
+- Every page and answer now carries a Content-Security-Policy (scripts only from the add-on itself, no inline code,
+  page only inside Home Assistant), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+
 ## 1.4.5 - Version Bumped
 - Shared UI kit files (ajn-ui.css, ajn-ui.js) added to the page.
 

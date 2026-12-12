@@ -6,6 +6,7 @@ Professional all-in-one Hikvision & Dahua CCTV Camera Viewer, Multi-channel Grid
 
 ## Features
 
+- **Device certificates pinned**: https cameras and NVRs are trusted on first use; a changed certificate is refused until you press *Trust new certificate*.
 - **Multi-Brand Compatibility**: Seamless native integration with both Hikvision (ISAPI) and Dahua / Amcrest / Lorex (HTTP CGI & RPC) NVRs and DVRs.
 - **Accurate Channel Capacity Detection**: Automatically recognizes 4-channel NVRs (e.g. `DS-7604NXI`), 8-channel NVRs, 16-channel NVRs, standalone IP cameras (1-channel), and indoor touch displays without dummy channel overflow.
 - **Multi-Device Surveillance Studio**: Connect and manage multiple NVRs, standalone IP cameras, and door stations in a unified camera matrix.

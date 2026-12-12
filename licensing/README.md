@@ -130,3 +130,9 @@ Every key is recorded in `~/ajnetweb-secrets/licences.csv`. To check a key: `ajn
 | Restoring a client's **full backup** (with Remote Access data) on another HA | ⚠️ Clones the device key. Your server can see two devices with the same certificate (different MAC / machine ID in heartbeats) and revoke it. |
 | Faking `sensor.ajnetweb_license` in the browser | ⚠️ With the Remote Access path the browser trusts the Dashboard add-on. Use server `entitlement` keys for a cryptographic browser check. The add-ons themselves can't be fooled this way. |
 | A skilled developer editing the readable Python of the *other* add-ons to remove the check | ⚠️ Possible. Next step: compile them too and ship ready-made images, as Remote Access now does ([guide](../docs/remote-access-closed-source.md)). The LICENSE file makes it a breach of your terms. |
+
+## Checks
+
+`python3 tools/check_license_build.py` (CI): every add-on copy of `ajn_license.py`, `ajn_headers.py` and `ajn_tls.py`
+equals the one here (`--fix` rewrites them). `--release` (image workflow) also requires `PUBLIC_KEY`: a build without
+it enforces no licence and is never released.

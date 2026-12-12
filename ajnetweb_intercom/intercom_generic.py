@@ -17,6 +17,7 @@ What it needs (all set in the Studio, stored in /data/intercom_devices.json):
 
 Nothing here is ever sent to a wall panel; panels only get the station's name and whether it can talk.
 """
+import ajn_tls
 import logging
 import re
 import urllib.parse
@@ -151,14 +152,17 @@ class GenericIntercomClient:
         if requests is None:
             return None
         try:
-            r = requests.request(method, url, timeout=self.timeout, verify=False)
+            # https door URLs: the station's certificate is pinned on first use (ajn_tls), not "verify off"
+            r = ajn_tls.request(method, url, timeout=self.timeout)
             if r.status_code == 401 and self.username:
-                r = requests.request(method, url, timeout=self.timeout, verify=False,
-                                     auth=HTTPDigestAuth(self.username, self.password))
+                r = ajn_tls.request(method, url, timeout=self.timeout, auth=HTTPDigestAuth(self.username, self.password))
                 if r.status_code == 401:
-                    r = requests.request(method, url, timeout=self.timeout, verify=False,
-                                         auth=HTTPBasicAuth(self.username, self.password))
+                    r = ajn_tls.request(method, url, timeout=self.timeout,
+                                        auth=HTTPBasicAuth(self.username, self.password))
             return r
+        except ajn_tls.CertificateChanged as e:
+            log.warning("Generic station: %s", e)
+            return None
         except Exception as e:  # noqa: BLE001 - any network error = failed action
             log.warning("Generic station HTTP %s %s failed: %s", method, urllib.parse.urlsplit(url).hostname, e)
             return None

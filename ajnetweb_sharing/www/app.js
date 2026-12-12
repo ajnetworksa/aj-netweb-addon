@@ -6,6 +6,9 @@
 (function () {
   "use strict";
 
+  // Everything that comes from Home Assistant, a guest or the audit log is text, never markup.
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
   /**
    * Safe fetch helper that guarantees graceful JSON parsing and never crashes on plain-text/HTML errors.
    */
@@ -234,8 +237,8 @@
       .map(
         (a) => `
       <label class="room-selection-item">
-        <input type="checkbox" name="passArea" value="${a.id}">
-        <span>${a.name} <small style="color:var(--text-muted);">(${a.entity_count} devices)</small></span>
+        <input type="checkbox" name="passArea" value="${esc(a.id)}">
+        <span>${esc(a.name)} <small style="color:var(--text-muted);">(${esc(a.entity_count)} devices)</small></span>
       </label>
     `
       )
@@ -278,7 +281,7 @@
       .map((p) => {
         const isExpired = p.revoked || p.expired;
         const roomChips = (p.areas || [])
-          .map((aId) => `<span class="room-chip">📍 ${areaMap[aId] || aId}</span>`)
+          .map((aId) => `<span class="room-chip">📍 ${esc(areaMap[aId] || aId)}</span>`)
           .join("");
 
         let countdownStr = "Permanent";
@@ -306,8 +309,8 @@
           <div>
             <div class="pass-card-header">
               <div>
-                <div class="pass-title">${p.name}</div>
-                ${p.guest_name ? `<div class="pass-guest">Guest: ${p.guest_name}</div>` : ""}
+                <div class="pass-title">${esc(p.name)}</div>
+                ${p.guest_name ? `<div class="pass-guest">Guest: ${esc(p.guest_name)}</div>` : ""}
               </div>
               <span class="badge ${p.revoked ? "danger" : p.expired ? "danger" : "success"}">
                 ${p.revoked ? "Revoked" : p.expired ? "Expired" : "Active"}
@@ -320,17 +323,17 @@
           <div>
             <div class="pass-footer-meta">
               <span class="pass-countdown ${countdownClass}">${countdownStr}</span>
-              <span>Used: ${p.use_count || 0} times</span>
+              <span>Used: ${esc(p.use_count || 0)} times</span>
             </div>
 
             <div class="pass-card-actions">
-              <button class="primary-btn btn-sm btn-view-pass" data-id="${p.id}">📱 QR &amp; Link</button>
+              <button class="primary-btn btn-sm btn-view-pass" data-id="${esc(p.id)}">📱 QR &amp; Link</button>
               ${
                 !isExpired
-                  ? `<button class="secondary-btn btn-sm btn-revoke-pass" data-id="${p.id}" style="color:var(--danger); border-color:rgba(239,68,68,0.3);">Revoke</button>`
+                  ? `<button class="secondary-btn btn-sm btn-revoke-pass" data-id="${esc(p.id)}" style="color:var(--danger); border-color:rgba(239,68,68,0.3);">Revoke</button>`
                   : ""
               }
-              <button class="secondary-btn btn-sm btn-delete-pass" data-id="${p.id}">Delete</button>
+              <button class="secondary-btn btn-sm btn-delete-pass" data-id="${esc(p.id)}">Delete</button>
             </div>
           </div>
         </div>
@@ -502,7 +505,7 @@
     const roomNames = (pass.areas || []).map((id) => areaMap[id] || id).join(", ");
 
     el.viewPassMeta.innerHTML = `
-      <div><strong>Authorized Rooms:</strong> ${roomNames}</div>
+      <div><strong>Authorized Rooms:</strong> ${esc(roomNames)}</div>
       <div style="margin-top:4px;"><strong>Expiration:</strong> ${
         pass.expires_at ? new Date(pass.expires_at).toLocaleString("en-GB") : "Permanent"
       }</div>
@@ -515,7 +518,9 @@
     const areaMap = {};
     state.areas.forEach((a) => (areaMap[a.id] = a.name));
     const roomNames = (pass.areas || []).map((id) => areaMap[id] || id).join(", ");
-    const guestUrl = el.passShareUrl.value;
+    // the QR code is the one already drawn in this page (offline): the guest link holds the pass token and must
+    // never be sent to an outside QR service
+    const qrSvg = el.qrCodeContainer.querySelector("svg") ? el.qrCodeContainer.querySelector("svg").outerHTML : "";
 
     const printWin = window.open("", "_blank");
     printWin.document.write(`
@@ -536,12 +541,10 @@
         <div class="card">
           <h1>Welcome to Your Smart Room</h1>
           <p>Scan this QR code with your phone camera to control your room lights, AC, and curtains. No app required!</p>
-          <div class="qr"><img src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
-            guestUrl
-          )}" width="240" height="240"></div>
+          <div class="qr">${qrSvg}</div>
           <div class="meta">
-            <strong>Room(s):</strong> ${roomNames}<br>
-            <strong>Pass:</strong> ${pass.name} (${pass.guest_name || "Guest"})
+            <strong>Room(s):</strong> ${esc(roomNames)}<br>
+            <strong>Pass:</strong> ${esc(pass.name)} (${esc(pass.guest_name || "Guest")})
           </div>
         </div>
         <script>window.onload = function() { window.print(); }<\/script>
@@ -554,7 +557,7 @@
   // ------------------------------------------------------------------ Per-panel features (INTEGRATION.md C2 / O12)
   // A key left on "Default" is not saved: panels then use today's behaviour (cameras of their rooms, doorbell popup
   // on, doors behind the owner PIN, notifications of their rooms + whole-home alarms).
-  const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const escHtml = esc;
   const featIsCustom = (f) => !!f && Object.keys(f).length > 0;
 
   function featSelect(key, value, options) {
@@ -638,12 +641,12 @@
       el.matrixBody.innerHTML = state.matrix
         .map((u) => {
           let row = `
-          <tr data-user-id="${u.user_id}">
+          <tr data-user-id="${esc(u.user_id)}">
             <td class="user-col">
               <div>${escHtml(u.name)} ${u.is_admin ? '<span class="badge" style="background:#1e293b; color:#94a3b8; font-size:0.68rem;">Admin</span>' : ""}</div>
               <small style="color:var(--text-muted);">@${escHtml(u.username || "user")}</small>
             </td>
-            <td>${u.is_admin ? '<small style="color:var(--text-muted);">Whole home</small>' : `<select class="home-select" data-user="${u.user_id}">
+            <td>${u.is_admin ? '<small style="color:var(--text-muted);">Whole home</small>' : `<select class="home-select" data-user="${esc(u.user_id)}">
               <option value="">— not a room device —</option>
               ${areas.map((a) => `<option value="${escHtml(a.id)}" ${u.home_area === a.id ? "selected" : ""}>${escHtml(a.name)}</option>`).join("")}
             </select>`}</td>
@@ -653,7 +656,7 @@
             const isChecked = u.is_admin || (u.allowed_areas || []).includes(a.id);
             row += `
             <td style="text-align:center;">
-              <input type="checkbox" class="cell-checkbox" data-user="${u.user_id}" data-area="${a.id}" ${isChecked ? "checked" : ""}>
+              <input type="checkbox" class="cell-checkbox" data-user="${esc(u.user_id)}" data-area="${esc(a.id)}" ${isChecked ? "checked" : ""}>
             </td>
           `;
           });
@@ -679,7 +682,7 @@
         if (btn) btn.textContent = `${featIsCustom(readFeatures(box)) ? "Custom" : "Defaults"} ▾`;
       }));
       el.matrixBody.querySelectorAll("select.home-select").forEach((sel) => sel.addEventListener("change", () => {
-        const cb = el.matrixBody.querySelector(`input.cell-checkbox[data-user="${sel.dataset.user}"][data-area="${sel.value}"]`);
+        const cb = el.matrixBody.querySelector(`input.cell-checkbox[data-user="${CSS.escape(sel.dataset.user)}"][data-area="${CSS.escape(sel.value)}"]`);
         if (cb) cb.checked = true;
       }));
     } catch (e) {
@@ -720,10 +723,10 @@
             el.matrixFeedback.innerHTML = "";
           }, 3000);
         } else {
-          el.matrixFeedback.innerHTML = `<span style="color:var(--danger);">${res.error || d.error || "Failed"}</span>`;
+          el.matrixFeedback.innerHTML = `<span style="color:var(--danger);">${esc(res.error || d.error || "Failed")}</span>`;
         }
       } catch (err) {
-        el.matrixFeedback.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+        el.matrixFeedback.innerHTML = `<span style="color:var(--danger);">${esc(err.message)}</span>`;
       }
     });
   }
@@ -744,12 +747,12 @@
         });
         const d = res.data || {};
         if (res.ok && d.ok) {
-          el.matrixFeedback.innerHTML = `<span style="color:var(--success);">✓ ${d.message}</span>`;
+          el.matrixFeedback.innerHTML = `<span style="color:var(--success);">✓ ${esc(d.message)}</span>`;
         } else {
-          el.matrixFeedback.innerHTML = `<span style="color:var(--danger);">${res.error || d.error || "Sync failed"}</span>`;
+          el.matrixFeedback.innerHTML = `<span style="color:var(--danger);">${esc(res.error || d.error || "Sync failed")}</span>`;
         }
       } catch (err) {
-        el.matrixFeedback.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+        el.matrixFeedback.innerHTML = `<span style="color:var(--danger);">${esc(err.message)}</span>`;
       }
     });
   }
@@ -771,11 +774,11 @@
           return `
           <tr>
             <td style="color:var(--text-muted); font-size:0.78rem;">${timeStr}</td>
-            <td><strong>${item.actor || "Guest"}</strong></td>
-            <td><code>${item.action || "control"}</code></td>
-            <td style="font-family:var(--font-mono); font-size:0.8rem;">${item.entity_id || "—"}</td>
-            <td><span class="room-chip">📍 ${item.area || "—"}</span></td>
-            <td style="color:var(--text-secondary);">${item.details || ""}</td>
+            <td><strong>${esc(item.actor || "Guest")}</strong></td>
+            <td><code>${esc(item.action || "control")}</code></td>
+            <td style="font-family:var(--font-mono); font-size:0.8rem;">${esc(item.entity_id || "—")}</td>
+            <td><span class="room-chip">📍 ${esc(item.area || "—")}</span></td>
+            <td style="color:var(--text-secondary);">${esc(item.details || "")}</td>
           </tr>
         `;
         })

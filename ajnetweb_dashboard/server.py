@@ -12,6 +12,7 @@ from socketserver import ThreadingMixIn
 
 from dashboard_engine import ADDON_VERSION, DashboardEngine
 
+import ajn_headers
 import ajn_license
 import music_setup
 
@@ -63,6 +64,7 @@ class DashboardRequestHandler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def end_headers(self):
+        ajn_headers.add(self)          # CSP, nosniff, referrer policy on every answer
         if not self.path.startswith("/api/") and "/api/" not in self.path:
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()

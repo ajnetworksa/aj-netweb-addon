@@ -3,6 +3,7 @@ Hikvision Video Intercom & Door Station ISAPI Client
 Supports Remote Door Release, Call Status Monitoring, Event Long-Polling & Snapshots.
 """
 
+import ajn_tls
 import logging
 import re
 import threading
@@ -45,11 +46,11 @@ class HikvisionIntercomClient:
     def _get_session(self):
         if self._session is None:
             self._session = requests.Session()
-            self._session.verify = False
             self._session.auth = HTTPDigestAuth(self.username, self.password)
             adapter = requests.adapters.HTTPAdapter(pool_connections=16, pool_maxsize=16)
             self._session.mount("http://", adapter)
-            self._session.mount("https://", adapter)
+            # self-signed device certificate: pinned on first use instead of "verify off" (ajn_tls)
+            ajn_tls.pin_session(self._session, pool_connections=16, pool_maxsize=16)
         return self._session
 
     def _request(self, method: str, path: str, data=None, json=None, headers=None, timeout=None, stream=False):
@@ -303,10 +304,7 @@ class HikvisionIntercomClient:
         passman.add_password(None, url, self.username, self.password)
         authhandler = urllib.request.HTTPDigestAuthHandler(passman)
 
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        https_handler = urllib.request.HTTPSHandler(context=ctx)
+        https_handler = ajn_tls.PinnedHTTPSHandler()     # same pinned certificate as the API session
 
         opener = urllib.request.build_opener(authhandler, https_handler)
 
