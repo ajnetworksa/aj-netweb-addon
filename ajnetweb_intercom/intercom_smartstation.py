@@ -2,8 +2,13 @@
 "Smart station" door stations (H26B face terminals, app id 7551000): web API on HTTP 80, SIP, no RTSP.
 
 - Ring:        the station calls the add-on's SIP registrar after "Secure this station" (sip_station.py);
-               optionally a Home Assistant entity from the station's MQTT service (ring_entity).
+               otherwise a new "Talk" entry in its passage records (read every few seconds); optionally a Home
+               Assistant entity from the station's MQTT service (ring_entity). Cards and faces come from the
+               passage records too ("Card", "Illegal card", "Face").
 - Live / talk: SIP call through the add-on, published to the add-on's go2rtc (sip_relay.py exec source).
+               Stations whose firmware has no Home Assistant service (GetCapabilities: home_assistant
+               installed false - seen on 999-1 / AI_363-V14 / H26B-V291) cannot register; the add-on then
+               calls their SIP port 5060 directly (no password on this firmware - VLAN rule required).
 - Door:        door_1_action (Home Assistant lock/button made by the station's MQTT service), else DTMF during
                a live call is NOT used - it was never seen to move the relay.
 - Snapshot:    latest image of the station's passage records, or camera_entity.
@@ -12,6 +17,7 @@ secure() turns off what answers without a password (legacy SIP client on 5060, b
 station's Home Assistant service at this add-on with a random SIP password. Nothing here is sent to panels.
 """
 import logging
+import threading
 import re
 import time
 
@@ -25,6 +31,9 @@ except ImportError:  # unit tests
     requests = None
 
 API = "/api"
+OK_CODES = (None, 0, "0", 200, "200", "OK", "ok", "success")
+POLL_SEC = 4                     # passage records: how often they are read for ring / card / face
+RECORD_CACHE = 60
 
 
 def slug(text: str) -> str:
@@ -61,7 +70,8 @@ class SmartStationClient(GenericIntercomClient):
             body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         except (requests.RequestException, ValueError) as e:
             raise SmartStationError(f"station not reachable: {type(e).__name__}") from None
-        if r.status_code != 200 or not self.session.cookies.get("session_id") or body.get("ok") is False:
+        if r.status_code != 200 or not self.session.cookies.get("session_id") or body.get("ok") is False \
+                or ("ok" not in body and body.get("code") not in OK_CODES):
             raise SmartStationError("login refused - check the station's web password")
         self._logged_in = time.time()
 
@@ -86,7 +96,7 @@ class SmartStationClient(GenericIntercomClient):
             except ValueError:
                 return r.content
             failed = isinstance(data, dict) and (data.get("ok") is False or (
-                "ok" not in data and data.get("code") not in (None, 0, "0", 200, "200", "OK", "ok")))
+                "ok" not in data and data.get("code") not in OK_CODES))
             if failed:
                 raise SmartStationError(f"{path}: {data.get('msg') or data.get('message') or data.get('code')}")
             return data.get("data", data) if isinstance(data, dict) else data
@@ -107,6 +117,17 @@ class SmartStationClient(GenericIntercomClient):
 
     # -- interface used by the server
     def get_device_info(self) -> dict:
+        # DeviceInfo: [{"label": "Type:", "value": "999-1"}, {"label": "Serial:", …}, {"label": "Software Ver.:", …}]
+        try:
+            rows = self.api("GET", "/device/DeviceInfo") or []
+            labels = {str(r.get("label") or "").rstrip(":").strip(): str(r.get("value") or "")
+                      for r in rows if isinstance(r, dict)}
+            if labels:
+                return {"model": labels.get("Type") or "Smart station",
+                        "serial": labels.get("Serial") or self.host, "brand": "smartstation",
+                        "firmware": labels.get("Software Ver.") or labels.get("Firmware Ver.") or ""}
+        except SmartStationError:
+            pass
         try:
             cfg = self.api("GET", "/device/ThirdPartyPlatform/HomeAssistant/GetConfig") or {}
         except SmartStationError as e:
@@ -125,7 +146,20 @@ class SmartStationClient(GenericIntercomClient):
         return {"state": "idle"}
 
     def can_talk(self) -> bool:
-        return bool(self.sip and self.dev.get("id") and self.sip.registered(self.dev["id"]))
+        # registered (secured) or, on firmware without the HA service, the station's own SIP port
+        return bool(self.sip and self.dev.get("id"))
+
+    def ha_service_available(self) -> bool:
+        """False when the firmware has no Home Assistant service (vendor module not installed)."""
+        try:
+            caps = self.api("GET", "/device/ThirdPartyPlatform/GetCapabilities")
+        except SmartStationError as e:
+            return "not_installed" not in str(e) and "capability" not in str(e)
+        items = caps if isinstance(caps, list) else (caps or {}).get("platforms") or (caps or {}).get("list") or [caps]
+        for it in items:
+            if isinstance(it, dict) and str(it.get("id") or "").lower() in ("home_assistant", "homeassistant"):
+                return bool(it.get("installed", True))
+        return True
 
     def go2rtc_sources(self) -> list:
         sid = self.dev["id"]
@@ -163,12 +197,54 @@ class SmartStationClient(GenericIntercomClient):
                 call.hangup()
         return True
 
+    def records(self) -> list:
+        try:
+            data = self.api("POST", "/device/PassageRecordManager/GetPassageRecordList", {})
+        except SmartStationError:
+            return []
+        rows = data.get("list") if isinstance(data, dict) else data
+        return [r for r in rows or [] if isinstance(r, dict)]
+
+    @staticmethod
+    def record_event(rec: dict):
+        """Passage record -> event dict for the server (None = not interesting)."""
+        mode = str(rec.get("mode") or "").strip().lower()
+        if "talk" in mode or "call" in mode:
+            return {"event": "ring", "source": "passage_records"}
+        if "card" in mode or "face" in mode:
+            # card_no = the station's name for the card / person; never logged or shown to panels
+            return {"event": "card_swiped", "card_no": str(rec.get("name") or "").strip(),
+                    "type": rec.get("mode") or "", "source": "passage_records"}
+        return None
+
     def listen_ring(self, event_callback):
-        """Rings come from the SIP registrar (server wires it); an MQTT ring entity is watched as well."""
+        """Blocks. Passage records: ring (unless the SIP registrar already rings), cards and faces;
+        plus the MQTT ring entity when one is set."""
         if self.dev.get("ring_entity") and self.ha:
-            return super().listen_ring(event_callback)
+            threading.Thread(target=super().listen_ring, args=(event_callback,), daemon=True).start()
+        key = lambda r: (r.get("time") or "", r.get("image") or "", r.get("mode") or "")  # noqa: E731
+        seen = [key(r) for r in self.records()][:RECORD_CACHE]          # old records are not new events
+        log.info("Smart station %s: reading passage records every %ss", self.host, POLL_SEC)
         while True:
-            time.sleep(3600)
+            time.sleep(POLL_SEC)
+            fresh = []
+            for rec in self.records():
+                k = key(rec)
+                if k not in seen:
+                    seen.insert(0, k)
+                    fresh.append(rec)
+            del seen[RECORD_CACHE:]
+            for rec in reversed(fresh):
+                ev = self.record_event(rec)
+                if not ev:
+                    continue
+                if ev["event"] == "ring" and (self.dev.get("ring_entity") or
+                                              (self.sip and self.sip.registered(self.dev.get("id")))):
+                    continue                    # the SIP registrar / ring entity already rang
+                try:
+                    event_callback(ev)
+                except Exception as e:  # noqa: BLE001 - one bad event must not stop the listener
+                    log.warning("Smart station %s event: %s", self.host, e)
 
     # -- "Secure this station"
     def ha_service_config(self, name: str, account: dict, my_ip: str, mqtt: dict) -> dict:
@@ -197,6 +273,7 @@ class SmartStationClient(GenericIntercomClient):
         }
 
     sip_port = 5070
+    mode = "registered"               # after secure(): "registered" (password) or "direct" (no HA service)
 
     def secure(self, name: str, account: dict, my_ip: str, mqtt: dict) -> list:
         """Lock the station down; returns steps [{"step", "ok", "detail"}]. Never logs or returns passwords."""
@@ -213,6 +290,17 @@ class SmartStationClient(GenericIntercomClient):
 
         if not step("Sign in to the station", lambda: self.login()):
             return steps
+        if not self.ha_service_available():
+            # firmware without the vendor's Home Assistant module: nothing can register, so the open SIP port
+            # is the only way to the picture - turn off what is not needed and say what must be done on the router
+            steps.append({"step": "Home Assistant service of the station", "ok": None,
+                          "detail": "not in this firmware (vendor module not installed) - live view uses the "
+                                    "station's own SIP port; ask the vendor for firmware with the module"})
+            step("Turn off the built-in PBX (default accounts)",
+                 lambda: self.api("POST", "/device/sip-server/settings/set", {"enabled": False}) and None)
+            self.mode = "direct"
+            return steps
+        self.mode = "registered"
         step("Home Assistant service: SIP account on this add-on" + (" + MQTT" if mqtt.get("username") else ""),
              lambda: self.api("POST", "/device/ThirdPartyPlatform/HomeAssistant/SetConfig",
                               self.ha_service_config(name, account, my_ip, mqtt)) and None)

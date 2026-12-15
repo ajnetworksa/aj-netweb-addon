@@ -28,9 +28,10 @@ def test_wrong_password_hikvision_is_not_called_dahua(srv, monkeypatch):
     monkeypatch.setattr(srv, "DahuaIntercomClient", lambda *a, **k: _Fake(model="VTO Door Station"))
     _, brand = srv._connect_door_station({"host": "192.0.2.5", "brand": "auto", "name": "Hikvision DS-KV9503-WBE1"})
     assert brand == "hikvision"
-    # unknown station, Dahua answers only with placeholders -> not a Dahua either
-    _, brand = srv._connect_door_station({"host": "192.0.2.6", "brand": "auto", "name": "Onvif H26B"})
-    assert brand == "hikvision"
+    # unknown station, Dahua answers only with placeholders -> not a Dahua either, and no blind Hikvision guess
+    # (it filled the log with alertStream 401 every few seconds)
+    client, brand = srv._connect_door_station({"host": "192.0.2.6", "brand": "auto", "name": "Onvif H26B"})
+    assert client is None and brand is None
 
 
 def test_real_dahua_still_detected(srv, monkeypatch):

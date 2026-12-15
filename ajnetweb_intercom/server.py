@@ -443,16 +443,26 @@ def secure_smart_station(station_id: str, mqtt_user: str, mqtt_password: str) ->
     steps += client.secure(dev.get("name") or "Door", account, my_ip, mqtt)
     if any(st["ok"] is False and st["step"].startswith("Sign in") for st in steps):
         return {"ok": False, "steps": steps}
-    deadline = time.time() + 25
-    while time.time() < deadline and not SIP.registered(station_id):
-        time.sleep(1)
-    steps.append({"step": "Station signed in to this add-on (SIP with password)", "ok": SIP.registered(station_id),
-                  "detail": "" if SIP.registered(station_id) else
-                  f"not yet - the station must reach TCP {sip_station.SIP_PORT} on {my_ip}; see the log"})
-    for port in (5060, 15060):
-        hole = sip_station.sip_answers_without_password(host, port)
-        steps.append({"step": f"Port {port} no longer answers calls without a password", "ok": not hole,
-                      "detail": "still answers - block it on the router / VLAN (see Documentation)" if hole else ""})
+    if getattr(client, "mode", "registered") == "direct":
+        # no Home Assistant service in this firmware: its SIP port is the only way to the picture
+        hole = sip_station.sip_answers_without_password(host, 5060)
+        steps.append({"step": "Port 5060 answers calls without a password", "ok": False if hole else None,
+                      "detail": "this firmware cannot close it (live view needs it): allow it only from Home "
+                                f"Assistant ({my_ip}) on the router / door-station VLAN" if hole else
+                                "does not answer - live view will not work on this station"})
+    else:
+        deadline = time.time() + 25
+        while time.time() < deadline and not SIP.registered(station_id):
+            time.sleep(1)
+        steps.append({"step": "Station signed in to this add-on (SIP with password)",
+                      "ok": SIP.registered(station_id),
+                      "detail": "" if SIP.registered(station_id) else
+                      f"not yet - the station must reach TCP {sip_station.SIP_PORT} on {my_ip}; see the log"})
+        for port in (5060, 15060):
+            hole = sip_station.sip_answers_without_password(host, port)
+            steps.append({"step": f"Port {port} no longer answers calls without a password", "ok": not hole,
+                          "detail": "still answers - block it on the router / VLAN (see Documentation)"
+                          if hole else ""})
     if sip_station.port_open(host, 8189):
         steps.append({"step": "Vendor app port 8189", "ok": None,
                       "detail": "open on the LAN - it may open the door without a password; block it on the "
@@ -797,6 +807,8 @@ def _connect_door_station(dev: dict):
     if not host:
         return None, None
     brand = dev.get("brand", "auto").lower()
+    if brand == "tuya":                            # same stations, as named in an earlier local draft
+        brand = dev["brand"] = "smartstation"
     http_port = int(dev.get("http_port", 80) or 80)
     rtsp_port = int(dev.get("rtsp_port", 554) or 554)
     user = dev.get("username", "admin").strip()
@@ -843,9 +855,17 @@ def _connect_door_station(dev: dict):
             except Exception:
                 pass
 
-        if not client:
+        if not client and looks_hik:
+            # a Hikvision model with a wrong password still is a Hikvision: keep it so the page says "login failed"
             client = HikvisionIntercomClient(host, http_port, rtsp_port, user, pwd)
             detected_brand = "hikvision"
+        if not client:
+            # Do not guess: a wrong brand starts a listener that fails every few seconds (alertStream 401 /
+            # connection refused in the log).
+            log.warning("Door station %s (%s): no Hikvision ISAPI, Dahua CGI or smart-station API answered. "
+                        "Check the brand, the IP address and the login. No event listener started.",
+                        dev.get("name") or host, host)
+            return None, None
 
     return client, detected_brand
 
@@ -2653,6 +2673,8 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                 pwd = generic["password"]                  # password written inside an address: kept here only
 
             brand_in = str(payload.get("brand", "auto")).lower()
+            if brand_in == "tuya":
+                brand_in = "smartstation"
             if brand_in not in ("auto", "hikvision", "dahua", "generic", "smartstation"):
                 self._send_json({"ok": False, "error": "Unknown brand"}, status=400)
                 return

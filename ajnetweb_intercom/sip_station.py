@@ -34,6 +34,7 @@ RELAY_SOCKET = "/tmp/ajn-sip-relay.sock"
 RTP_PORTS = (41000, 41099)          # add-on side RTP (documented for the door-station VLAN rule)
 SECRETS_FILE = os.path.join(os.environ.get("ADDON_DATA_DIR", "/data"), "smartstation_secrets.json")
 CALL_TIMEOUT = 8
+DIRECT_SIP_PORT = 5060             # the station's own (password-less) SIP stack
 
 
 # ------------------------------------------------------------------ secrets (one SIP account per station)
@@ -372,6 +373,8 @@ class SipServer:
         self.calls = {}           # call_id -> Call
         self.pending = {}         # station_id -> (conn, INVITE msg) while the station rings
         self.waiters = {}         # (call_id, cseq) -> [event, response]
+        self.direct = {}          # station_id -> {"conn", "contact", "addr"}: firmware without the HA service
+
 
     def station_host(self, station_id: str) -> str:
         return self._station_host(station_id)
@@ -420,6 +423,9 @@ class SipServer:
                 for sid, reg in list(self.regs.items()):
                     if reg["conn"] is conn:
                         self.regs.pop(sid, None)
+                for sid, d in list(self.direct.items()):
+                    if d["conn"] is conn:
+                        self.direct.pop(sid, None)
             try:
                 conn.close()
             except OSError:
@@ -434,10 +440,31 @@ class SipServer:
 
     def _station_for_conn(self, conn):
         with self.lock:
-            for sid, reg in self.regs.items():
+            for sid, reg in list(self.regs.items()) + list(self.direct.items()):
                 if reg["conn"] is conn:
                     return sid
         return None
+
+    def _direct_link(self, station_id: str) -> dict:
+        """TCP link to the station's own SIP port (stations whose firmware cannot register: no password there,
+        so the door-station VLAN rule is what protects it)."""
+        with self.lock:
+            d = self.direct.get(station_id)
+        if d:
+            return d
+        host = self.station_host(station_id)
+        if not host:
+            raise ConnectionError("unknown door station")
+        conn = socket.create_connection((host, DIRECT_SIP_PORT), timeout=5)
+        conn.settimeout(None)
+        d = {"conn": conn, "contact": f"sip:door@{host}:{DIRECT_SIP_PORT};transport=tcp",
+             "addr": (host, DIRECT_SIP_PORT), "expires": float("inf"), "username": ""}
+        with self.lock:
+            self.direct[station_id] = d
+        threading.Thread(target=self._reader, args=(conn, d["addr"]), daemon=True).start()
+        log.info("Door station %s: no SIP registration - calling its SIP port %s directly", station_id,
+                 DIRECT_SIP_PORT)
+        return d
 
     def _station_for_peer(self, msg, addr):
         """A registered station may open a second TCP connection for its call: same account, same address."""
@@ -542,13 +569,15 @@ class SipServer:
         ev.wait(timeout)
         return self.waiters.pop((call_id, cseq), [None, None])[1]
 
-    def start_call(self, station_id: str, rtsp_output: str) -> Call:
+    def start_call(self, station_id: str, rtsp_output: str, allow_direct: bool = True) -> Call:
         """Answer the station's ring if it rings, else call it; publish its media to go2rtc."""
         with self.lock:
             reg = self.regs.get(station_id)
             pending = self.pending.pop(station_id, None)
         if not reg:
-            raise ConnectionError("the door station is not registered - press 'Secure this station' again")
+            if not allow_direct:
+                raise ConnectionError("the door station is not registered - press 'Secure this station' again")
+            reg = self._direct_link(station_id)
         conn = pending[0] if pending else reg["conn"]
         my_ip = conn.getsockname()[0]
         call = Call(self, station_id, conn, my_ip)

@@ -248,3 +248,96 @@ def test_go2rtc_sources_use_the_relay_not_passwords(ss):
     srcs = c.go2rtc_sources()
     assert srcs[0].startswith("exec:python3 -I /app/sip_relay.py video door_1 {output}")
     assert "#backchannel=1" in srcs[1] and all("webpw" not in s for s in srcs)
+
+
+def test_live_station_answers_are_understood(ss):
+    """Answers as seen on a live 999-1 / AI_363-V14 / H26B-V291.7551000 station."""
+    c = ss.SmartStationClient({"id": "d", "host": "192.0.2.9"})
+    calls = {}
+
+    class R:
+        def __init__(self, body):
+            self.status_code, self._b, self.headers, self.content = 200, body, {"content-type": "application/json"}, b""
+
+        def json(self):
+            return self._b
+
+    def get(url, timeout=None):
+        return R(calls[url.split("/api", 1)[1]])
+    c.session.get = get
+    c._logged_in = 9e18
+    calls["/device/DeviceInfo"] = {"code": "success", "data": [
+        {"label": "Type:", "value": "999-1"}, {"label": "Serial:", "value": "SN123"},
+        {"label": "Software Ver.:", "value": "H26B-V291.7551000"}]}
+    info = c.get_device_info()
+    assert info["model"] == "999-1" and info["serial"] == "SN123" and info["firmware"].startswith("H26B")
+    calls["/device/ThirdPartyPlatform/GetCapabilities"] = {"code": "success", "data": [
+        {"id": "home_assistant", "installed": False, "configurable": False}]}
+    assert c.ha_service_available() is False
+    calls["/device/ThirdPartyPlatform/GetCapabilities"] = {"code": "success", "data": [
+        {"id": "home_assistant", "installed": True}]}
+    assert c.ha_service_available() is True
+
+
+def test_passage_records_become_events(ss):
+    ev = ss.SmartStationClient.record_event
+    assert ev({"mode": "Talk"})["event"] == "ring"
+    assert ev({"mode": "Card", "name": "0008455560"}) == {"event": "card_swiped", "card_no": "0008455560",
+                                                          "type": "Card", "source": "passage_records"}
+    assert ev({"mode": "Illegal card"})["event"] == "card_swiped"
+    assert ev({"mode": "Face", "name": "Ahmed"})["event"] == "card_swiped"
+    assert ev({"mode": "Password"}) is None
+
+
+def test_secure_without_ha_service_keeps_live_view(ss):
+    calls = []
+
+    class S(ss.SmartStationClient):
+        def login(self):
+            pass
+
+        def ha_service_available(self):
+            return False
+
+        def api(self, method, path, body=None):
+            calls.append(path)
+            return {}
+    c = S({"id": "d", "host": "h"})
+    steps = c.secure("Gate", {"username": "u", "password": "p"}, "192.0.2.5", {})
+    assert c.mode == "direct"
+    assert "/device/sip-server/settings/set" in calls
+    assert "/device/SipManager/SetClientConfig" not in calls          # would switch off the only live view
+    assert any("not in this firmware" in (s["detail"] or "") for s in steps)
+
+
+def test_direct_sip_call_without_registration(sip, monkeypatch):
+    """No HA service: the add-on calls the station's own SIP port and publishes the call like a registered one."""
+    st = socket.socket()
+    st.bind(("127.0.0.1", 0))
+    st.listen(1)
+    monkeypatch.setattr(sip, "DIRECT_SIP_PORT", st.getsockname()[1])
+    srv = sip.SipServer(station_host=lambda sid: "127.0.0.1")
+    seen = []
+
+    def station():
+        c, _ = st.accept()
+        inv = read_msg(c)
+        seen.append(inv.split(" ", 2)[:2])
+        cid = re.search(r"Call-ID: (\S+)", inv).group(1)
+        sdp = "v=0\r\nc=IN IP4 127.0.0.1\r\nm=audio 40000 RTP/AVP 0\r\nm=video 40002 RTP/AVP 96\r\n"
+        c.sendall((f"SIP/2.0 200 OK\r\nCall-ID: {cid}\r\nCSeq: 1 INVITE\r\nTo: <sip:door@127.0.0.1>;tag=s\r\n"
+                   f"Content-Type: application/sdp\r\nContent-Length: {len(sdp)}\r\n\r\n{sdp}").encode())
+        seen.append(read_msg(c).split(" ", 1)[0])
+        seen.append(read_msg(c).split(" ", 1)[0])
+    threading.Thread(target=station, daemon=True).start()
+    out, got = fake_rtsp()
+    call = srv.start_call("door_1", out)
+    time.sleep(0.2)
+    assert seen[0] == ["INVITE", f"sip:door@127.0.0.1:{st.getsockname()[1]};transport=tcp"]
+    assert seen[1] == "ACK" and got["methods"][0] == "ANNOUNCE"
+    assert not srv.registered("door_1")                                # direct is not "secured"
+    call.hangup()
+    time.sleep(0.2)
+    assert seen[2] == "BYE"
+    with pytest.raises(ConnectionError):
+        srv.start_call("door_2", out, allow_direct=False)

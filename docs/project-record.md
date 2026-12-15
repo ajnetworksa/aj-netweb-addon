@@ -13,11 +13,30 @@ Versions at the time of writing:
 |---|---|
 | Dashboard Suite + UI kit | 3.23.1 |
 | Prayer & Adhan | 1.4.6 |
-| Intercom & Door Station | 1.13.0 |
+| Intercom & Door Station | 1.14.0 |
 | CCTV & NVR Studio | 1.6.0 |
 | Room & Guest Pass Studio | 1.6.1 |
 | Remote Access | 1.5.5 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Intercom 1.14.0 – smart stations without the HA module (local, merged from the "Tuya / AI door stations" draft)
+
+**Asked for:** a local draft (Intercom "1.11.0 – Tuya / AI door stations", `intercom_tuya.py`) was tested on a live
+station and conflicted with main; merge it into the current code, locally only.
+
+**Found on the live station (999-1 / AI_363-V14 / H26B-V291.7551000):** answers use `"code": "success"`;
+`/api/device/DeviceInfo` gives model/serial/software; the Home Assistant module is **not installed**
+(`GetCapabilities` → `installed: false`), so the station cannot register to the add-on; passage records carry
+`Talk` / `Card` / `Illegal card` / `Face`; no HTTP door open.
+
+**Done:** smart-station client understands those answers; direct SIP to the station's port 5060 when it cannot
+register; ring/card/face from passage records; Secure adapts (PBX off, 5060 stays, router rule); auto-detect no
+longer guesses Hikvision for unknown hosts; brand `tuya` = `smartstation`. The draft is kept in
+`_ajn_build/tuya-draft-2026-12-15/` and in `git stash`.
+
+**Open:** door open on this firmware (DTMF code unknown – test on site); vendor firmware with the HA module.
 
 ---
 

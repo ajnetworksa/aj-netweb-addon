@@ -1,5 +1,21 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.14.0 - Smart stations without the Home Assistant module; passage-record events; no blind Hikvision guess
+- Smart stations (also sold as Tuya / Smart Life "AI" door stations: 999-1, firmware AI_363-V14, software
+  H26B-V291.7551000) whose firmware **has no Home Assistant module** (`GetCapabilities`: `home_assistant`
+  `installed: false`) now work too: live view and talk call the station's own SIP port 5060 directly. **Secure**
+  detects these stations, turns off the built-in PBX, leaves the SIP port on (it is the only way to the picture) and
+  says to allow it only from Home Assistant on the router / door-station VLAN.
+- Ring, card and face events from the station's **passage records** (`Talk`, `Card`, `Illegal card`, `Face`),
+  read every 4 s; the ring is skipped when the station already rings through the add-on's SIP registrar or an
+  MQTT ring entity.
+- Model, serial and software version from the station's `DeviceInfo` page; its `"code": "success"` answers are
+  understood.
+- **Auto-detect no longer guesses Hikvision** for a station that answers neither Hikvision ISAPI, Dahua CGI nor the
+  smart-station API (a Hikvision model name still counts as Hikvision): it logs one line and starts no listener,
+  instead of `alertStream … HTTP Error 401` / `Connection refused` every few seconds.
+- Brand `tuya` (from an earlier local draft) is read as `smartstation`.
+
 ## 1.13.0 - Device certificates pinned; escaped page text; security headers
 - **Security:** https door stations (Hikvision, Dahua, other brands' door URLs, the Hikvision event stream) were
   connected with certificate checks off. The add-on now remembers each station's certificate on the first connection

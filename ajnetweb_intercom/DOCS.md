@@ -133,6 +133,16 @@ addresses are stored without passwords. Every station rings on its own now (not 
 Face-terminal door stations whose web page has a *Home Assistant* menu (vendor software `H26B…7551000`). They have
 no RTSP; video, talk and ring go over SIP through this add-on. Several stations work at the same time.
 
+Also sold as **Tuya / Smart Life "AI" door stations** (tested: model 999-1, firmware AI_363-V14, software
+H26B-V291.7551000). What works depends on the firmware:
+
+| Firmware | Live view / talk | Ring | Door open | Secure |
+|---|---|---|---|---|
+| with the Home Assistant module | SIP through the add-on, with a password | SIP call to the add-on | MQTT lock entity | full lock-down (below) |
+| **without** it (`GetCapabilities`: `home_assistant installed: false`) | the station's own SIP port 5060 (no password) | new `Talk` passage record (≈4 s) | no remote door open on this firmware – open it on the station | built-in PBX off; 5060 must be limited on the router |
+
+Card and face events (`Card`, `Illegal card`, `Face` passage records) work on both.
+
 **Set up**
 
 1. Add the station (Scanner or *+ Add Door Station Manually*), brand **Smart station**, its IP, and its **web login**
@@ -171,6 +181,8 @@ it does not hide the picture on a shared network.
 | ✕ *Sign in to the station – login refused* | wrong web password in the station's settings |
 | ✕ *Station signed in to this add-on – not yet* | the station cannot reach TCP 5070 on Home Assistant: allow it on the router / VLAN |
 | ✕ *Port 5060 / 15060 … still answers* | the firmware keeps it open: block it on the router / VLAN |
+| ✕ *Port 5060 answers calls without a password* (station without the HA module) | needed for live view: allow 5060 only from the Home Assistant address on the router / VLAN; ask the vendor for firmware with the Home Assistant module |
+| Log: *no Hikvision ISAPI, Dahua CGI or smart-station API answered* | wrong IP, brand or login – the station gets no listener until fixed |
 | • *Vendor app port 8189 open* | block it unless the vendor's panel app is used |
 | ✕ *MQTT broker – nothing answers on …:1883* | install / start the Mosquitto broker add-on |
 | Log: *Door station … wrong SIP password from …* | someone (or an old station config) tries to register: press **Secure** again |
