@@ -1,5 +1,12 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.15.3 - Smart-station live video and talk start (go2rtc exec rule)
+- **Fix:** live video and talk never started on smart stations: go2rtc (1.9.12 and newer) refuses `exec` sources
+  sent through its API, and the SIP-call stream of these stations is one. The stations' streams are now written into
+  go2rtc's own config file (go2rtc restarts once when a new smart station appears), and go2rtc's exec module may
+  only start the add-on's Python (`allow_paths`).
+- The *Quick pictures* button is hidden for smart stations (they only keep the last visitor's photo, no live picture).
+
 ## 1.15.2 - Station dialog scrolls
 - **Fix:** the Add / Edit door station dialog could not be scrolled on smaller screens, so the last fields and
   *Save Station* were out of reach. Long dialogs now scroll inside the window.

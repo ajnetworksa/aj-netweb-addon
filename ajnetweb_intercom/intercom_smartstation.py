@@ -31,6 +31,7 @@ except ImportError:  # unit tests
     requests = None
 
 API = "/api"
+PYTHON = "/usr/bin/python3"
 OK_CODES = (None, 0, "0", 200, "200", "OK", "ok", "success")
 POLL_SEC = 4                     # passage records: how often they are read for ring / card / face
 RECORD_CACHE = 60
@@ -179,8 +180,10 @@ class SmartStationClient(GenericIntercomClient):
 
     def go2rtc_sources(self) -> list:
         sid = self.dev["id"]
-        return [f"exec:python3 -I /app/sip_relay.py video {sid} {{output}}#killsignal=15#killtimeout=3",
-                f"exec:python3 -I /app/sip_relay.py talk {sid}#backchannel=1#audio=alaw/8000"]
+        # go2rtc 1.9.12+ refuses exec sources sent through its API: these go into its config file (server.py
+        # go2rtc_config_text), and its exec module may only start this interpreter (allow_paths)
+        return [f"exec:{PYTHON} -I /app/sip_relay.py video {sid} {{output}}#killsignal=15#killtimeout=3",
+                f"exec:{PYTHON} -I /app/sip_relay.py talk {sid}#backchannel=1#audio=alaw/8000"]
 
     def get_rtsp_url(self) -> str:
         return ""                       # no RTSP on this firmware

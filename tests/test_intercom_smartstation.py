@@ -246,7 +246,7 @@ def test_entities_from_station_mqtt_are_found(ss):
 def test_go2rtc_sources_use_the_relay_not_passwords(ss):
     c = ss.SmartStationClient({"id": "door_1", "host": "h", "password": "webpw"})
     srcs = c.go2rtc_sources()
-    assert srcs[0].startswith("exec:python3 -I /app/sip_relay.py video door_1 {output}")
+    assert srcs[0].startswith("exec:/usr/bin/python3 -I /app/sip_relay.py video door_1 {output}")
     assert "#backchannel=1" in srcs[1] and all("webpw" not in s for s in srcs)
 
 

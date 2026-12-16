@@ -135,3 +135,17 @@ def test_door_snapshot_is_shared_between_panels(srv, monkeypatch):
     srv._snap_cache["door_1"] = (0, b"old")
     srv.cached_door_snapshot("door_1")
     assert len(calls) == 2
+
+
+def test_smart_station_streams_are_in_the_go2rtc_config(srv, monkeypatch):
+    """go2rtc 1.9.12+ refuses exec sources through its API: smart-station streams go into its config file,
+    and its exec module may only start the add-on's python."""
+    monkeypatch.setattr(srv, "_door_stations_list", [
+        {"id": "door_9", "name": "Gate", "host": "192.0.2.9", "brand": "smartstation", "password": "webpw"},
+        {"id": "door_1", "name": "Hik", "host": "192.0.2.1", "brand": "hikvision"}])
+    cfg = srv.go2rtc_config_text()
+    assert 'exec:\n  allow_paths:\n    - "/usr/bin/python3"' in cfg
+    assert "streams:\n  ajn_door_9:\n" in cfg and "ajn_door_1" not in cfg
+    assert "sip_relay.py video door_9 {output}" in cfg and "#backchannel=1" in cfg
+    assert "webpw" not in cfg
+    assert srv._go2rtc["streams"] == {"ajn_door_9"}

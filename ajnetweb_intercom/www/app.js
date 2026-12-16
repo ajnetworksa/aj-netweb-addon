@@ -778,6 +778,8 @@
 
   // smart stations have no live picture (only the last visitor's), so they start in video
   function startFeedForStation() {
+    // "Quick pictures" means nothing on smart stations (only the last visitor's photo): no button there
+    if (el.btnToggleStreamMode) el.btnToggleStreamMode.hidden = needsVideo();
     if (needsVideo()) startVideoMode();
     else if (state.streamMode === "fast") { stopLiveVideo(); startFastLiveLoop(); }
     else startVideoMode();

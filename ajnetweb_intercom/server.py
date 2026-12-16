@@ -663,8 +663,47 @@ def go2rtc_config_text() -> str:
         for key in ("username", "credential"):
             if srv.get(key):
                 lines.append(f"      {key}: {_yaml_str(srv[key])}")
+    # smart stations: their SIP-call sources run our relay through go2rtc's exec module. go2rtc (1.9.12+) only
+    # accepts exec sources from this file, never from its API, and only for the interpreter listed here.
+    smart = smart_station_streams()
+    lines += ["exec:", "  allow_paths:", f"    - {_yaml_str(sip_station_python())}"]
+    if smart:
+        lines.append("streams:")
+        for name, sources in smart.items():
+            lines.append(f"  {name}:")
+            lines += [f"    - {_yaml_str(src)}" for src in sources]
+    _go2rtc["streams"] = set(smart)
     lines += ["log:", "  level: warn", ""]
     return "\n".join(lines)
+
+
+def sip_station_python() -> str:
+    from intercom_smartstation import PYTHON
+    return PYTHON
+
+
+def go2rtc_stream_name(dev: dict) -> str:
+    return "ajn_" + "".join(ch if ch.isalnum() else "_" for ch in (dev.get("id") or "door"))
+
+
+def smart_station_streams() -> dict:
+    """{stream name: [sources]} for every smart station (configured as one, or detected as one)."""
+    out = {}
+    with _state_lock:
+        detected = {sid for sid, i in _door_clients.items() if i.get("brand") == "smartstation"}
+        devices = [dict(d) for d in _door_stations_list]
+    for dev in devices:
+        if dev.get("brand") in ("smartstation", "tuya") or dev.get("id") in detected:
+            out[go2rtc_stream_name(dev)] = SmartStationClient(dev).go2rtc_sources()
+    return out
+
+
+def go2rtc_reload() -> None:
+    """Restart our go2rtc so it reads a new station list (the supervisor writes the config and starts it)."""
+    proc = _go2rtc.get("proc")
+    if proc and proc.poll() is None:
+        _go2rtc["reload"] = True
+        proc.terminate()
 
 
 def go2rtc_supervisor() -> None:
@@ -689,6 +728,10 @@ def go2rtc_supervisor() -> None:
                 if line:
                     log.info("go2rtc: %s", line[:300])
             code = proc.wait()
+            if _go2rtc.pop("reload", False):
+                delay = 0.5                 # restarted on purpose (new station list)
+                time.sleep(delay)
+                continue
             log.warning("go2rtc stopped (exit %s), restarting", code)
             delay = 5 if time.time() - started > 120 else min(delay * 2, 120)
         except Exception as e:  # noqa: BLE001 - keep trying, the rest of the add-on works without it
@@ -719,9 +762,20 @@ def go2rtc_base():
 def ensure_go2rtc_stream(base, dev: dict, client, brand: str) -> str:
     """Register (or refresh) a go2rtc stream for a door station; returns its name."""
     import urllib.request
-    name = "ajn_" + "".join(ch if ch.isalnum() else "_" for ch in (dev.get("id") or "door"))
+    name = go2rtc_stream_name(dev)
     if hasattr(client, "go2rtc_sources"):
-        sources = client.go2rtc_sources()            # smart station: SIP call through the add-on
+        # smart station: the stream lives in go2rtc's config file (exec sources are refused through the API)
+        if name not in _go2rtc.get("streams", set()):
+            log.info("go2rtc: adding the live stream of %s (restarting go2rtc once)", dev.get("name") or name)
+            go2rtc_reload()
+            deadline = time.time() + 12
+            while time.time() < deadline:
+                time.sleep(0.5)
+                if name in _go2rtc.get("streams", set()) and go2rtc_base():
+                    break
+            else:
+                raise ConnectionError("go2rtc did not come back with the station's stream")
+        return name
     else:
         sources = [client.get_rtsp_url()]
     if brand == "generic" and not client.can_talk():
