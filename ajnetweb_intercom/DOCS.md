@@ -143,6 +143,10 @@ H26B-V291.7551000). What works depends on the firmware:
 
 Card and face events (`Card`, `Illegal card`, `Face` passage records) work on both.
 
+In the Live tab smart stations open in **Video mode** (live video and sound through the add-on); *Quick pictures*
+only shows the last visitor's picture on these stations. If the video does not start, the message under the picture
+says why (for example the station does not answer on SIP 5060, or go2rtc is not running).
+
 **Set up**
 
 1. Add the station (Scanner or *+ Add Door Station Manually*), brand **Smart station**, its IP, and its **web login**

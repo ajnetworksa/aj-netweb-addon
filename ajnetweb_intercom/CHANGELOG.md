@@ -1,5 +1,13 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.14.1 - Live video in the page through WebRTC (smart stations start in video)
+- **Fix:** smart stations showed "Connecting to video feed…" forever in the Live tab: the page only showed still
+  pictures (smart stations have no live picture, only the last visitor's). **Video mode** now plays the station's real
+  stream through the add-on's go2rtc (WebRTC; a SIP call for smart stations, RTSP for the others), and smart stations
+  start in video. If the video cannot start, the page says why and falls back to pictures.
+- The station list reports the detected brand (auto-detect), so the page knows a station is a smart station.
+- Removed a lab STUN address that was built into the page.
+
 ## 1.14.0 - Smart stations without the Home Assistant module; passage-record events; no blind Hikvision guess
 - Smart stations (also sold as Tuya / Smart Life "AI" door stations: 999-1, firmware AI_363-V14, software
   H26B-V291.7551000) whose firmware **has no Home Assistant module** (`GetCapabilities`: `home_assistant`

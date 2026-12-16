@@ -391,7 +391,7 @@
 
     await loadConfiguredStations();
     await checkStatus();
-    startFastLiveLoop();
+    startFeedForStation();
     await loadVisitors();
     loadCredentials();
     loadDiscoveredDevices();
@@ -682,38 +682,110 @@
     }
   }
 
-  function toggleStreamMode() {
-    if (state.streamMode === "fast") {
-      state.streamMode = "mjpeg";
-      stopFastLiveLoop();
-      const stationId = state.activeDoorStationId || "";
-      if (el.doorLiveImage) {
-        el.doorLiveImage.src = `api/mjpeg?station_id=${encodeURIComponent(stationId)}&_t=${Date.now()}`;
-      }
-      if (el.btnToggleStreamMode) {
-        el.btnToggleStreamMode.textContent = "Quick pictures";
-        el.btnToggleStreamMode.classList.add("active");
-      }
-      if (el.osdModeBadge) el.osdModeBadge.textContent = "Video";
-    } else {
-      state.streamMode = "fast";
-      if (el.btnToggleStreamMode) {
-        el.btnToggleStreamMode.textContent = "Video mode";
-        el.btnToggleStreamMode.classList.remove("active");
-      }
-      if (el.osdModeBadge) el.osdModeBadge.textContent = "Live";
-      startFastLiveLoop();
+  // ------------------------------------------------------------------ Live video (WebRTC through the add-on's go2rtc)
+  // "Video mode" plays the station's real stream (RTSP, or a SIP call for smart stations) in a <video>;
+  // when that cannot start it falls back to the picture stream (api/mjpeg).
+  let videoPeer = null;
+  const activeStation = () => state.doorStations.find((d) => d.id === state.activeDoorStationId) || null;
+  const needsVideo = () => { const st = activeStation(); return !!st && st.brand === "smartstation"; };
+
+  async function iceServersList() {
+    try {
+      const r = await fetch("api/webrtc/ice");
+      if (r.ok) { const d = await r.json(); if (d && d.iceServers) return d.iceServers; }
+    } catch (_) {}
+    return [];
+  }
+
+  async function startLiveVideo() {
+    stopLiveVideo();
+    const st = activeStation();
+    const video = document.getElementById("doorLiveVideo");
+    if (!video) return false;
+    const pc = new RTCPeerConnection({ iceServers: await iceServersList() });
+    videoPeer = pc;
+    pc.addTransceiver("video", { direction: "recvonly" });
+    pc.ontrack = (ev) => {
+      if (ev.track.kind !== "video") return;
+      video.srcObject = new MediaStream([ev.track]);
+      video.hidden = false;
+      if (el.doorLiveImage) el.doorLiveImage.hidden = true;
+      video.play().catch(() => {});
+    };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((resolve) => {
+      if (pc.iceGatheringState === "complete") return resolve();
+      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") resolve(); });
+      setTimeout(resolve, 1500);
+    });
+    const q = st ? `?station_id=${encodeURIComponent(st.id)}` : "";
+    const res = await fetch(`api/webrtc${q}`, { method: "POST", headers: { "Content-Type": "application/sdp" },
+      body: pc.localDescription.sdp });
+    if (!res.ok) {
+      let msg = "";
+      try { msg = JSON.parse(await res.text()).error || ""; } catch (_) {}
+      stopLiveVideo();
+      throw new Error(msg || `Live video did not start (HTTP ${res.status}).`);
     }
+    if (videoPeer !== pc) return false;            // switched away meanwhile
+    await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
+    return true;
+  }
+
+  function stopLiveVideo() {
+    if (videoPeer) { try { videoPeer.close(); } catch (_) {} videoPeer = null; }
+    const video = document.getElementById("doorLiveVideo");
+    if (video) { video.srcObject = null; video.hidden = true; }
+    if (el.doorLiveImage) el.doorLiveImage.hidden = false;
+  }
+
+  function setModeUi(video) {
+    if (el.btnToggleStreamMode) {
+      el.btnToggleStreamMode.textContent = video ? "Quick pictures" : "Video mode";
+      el.btnToggleStreamMode.classList.toggle("active", video);
+    }
+    if (el.osdModeBadge) el.osdModeBadge.textContent = video ? "Video" : "Live";
+  }
+
+  async function startVideoMode() {
+    state.streamMode = "mjpeg";
+    stopFastLiveLoop();
+    setModeUi(true);
+    const stationId = state.activeDoorStationId || "";
+    try {
+      await startLiveVideo();
+    } catch (err) {
+      stopLiveVideo();
+      ajn.toast(`Live video did not start: ${err.message || "no answer"}`, "warn");
+      if (state.streamMode !== "mjpeg") return;
+      // fallback: picture stream (smart stations: only the last visitor's picture)
+      if (el.doorLiveImage) el.doorLiveImage.src = `api/mjpeg?station_id=${encodeURIComponent(stationId)}&_t=${Date.now()}`;
+    }
+  }
+
+  function startPictureMode() {
+    stopLiveVideo();
+    state.streamMode = "fast";
+    setModeUi(false);
+    startFastLiveLoop();
+  }
+
+  function toggleStreamMode() {
+    if (state.streamMode === "fast") startVideoMode();
+    else startPictureMode();
+  }
+
+  // smart stations have no live picture (only the last visitor's), so they start in video
+  function startFeedForStation() {
+    if (needsVideo()) startVideoMode();
+    else if (state.streamMode === "fast") { stopLiveVideo(); startFastLiveLoop(); }
+    else startVideoMode();
   }
 
   function refreshFeed() {
     if (el.btnRefreshFeed) el.btnRefreshFeed.classList.add("pulsing");
-    const stationId = state.activeDoorStationId || "";
-    if (state.streamMode === "fast") {
-      startFastLiveLoop();
-    } else if (el.doorLiveImage) {
-      el.doorLiveImage.src = `api/mjpeg?station_id=${encodeURIComponent(stationId)}&_t=${Date.now()}`;
-    }
+    if (state.streamMode === "fast") startFastLiveLoop();
+    else startVideoMode();
     setTimeout(() => {
       if (el.btnRefreshFeed) el.btnRefreshFeed.classList.remove("pulsing");
     }, 1000);
@@ -796,16 +868,7 @@
       document.body.appendChild(audioOutputEl);
     }
 
-    let iceServers = [
-      { urls: ["stun:stun.l.google.com:19302", "stun:192.168.8.214:3478"] }
-    ];
-    try {
-      const iceRes = await fetch("api/webrtc/ice");
-      if (iceRes.ok) {
-        const iceData = await iceRes.json();
-        if (iceData && iceData.iceServers) iceServers = iceData.iceServers;
-      }
-    } catch (_) {}
+    const iceServers = await iceServersList();
 
     const pc = new RTCPeerConnection({ iceServers });
     webrtcAudioPeer = pc;
@@ -2202,14 +2265,8 @@
       body: JSON.stringify({ station_id: stationId }),
     }).catch(() => {});
 
-    // Update Live image feed
-    if (el.doorLiveImage) {
-      if (state.streamMode === "fast") {
-        startFastLiveLoop();
-      } else {
-        el.doorLiveImage.src = `api/mjpeg?station_id=${encodeURIComponent(stationId)}&_t=${Date.now()}`;
-      }
-    }
+    // Update Live feed
+    startFeedForStation();
 
     // Update UI labels
     if (el.feedDoorName) el.feedDoorName.textContent = (station.name || "DOOR STATION").toUpperCase();

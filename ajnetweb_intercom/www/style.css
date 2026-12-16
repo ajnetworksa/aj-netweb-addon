@@ -440,7 +440,8 @@ body.mode-view .admin-only {
   justify-content: center;
 }
 
-.feed-viewport img {
+.feed-viewport img,
+.feed-viewport video {
   max-width: 100%;
   max-height: 70vh;
   object-fit: contain;
@@ -2503,3 +2504,6 @@ body.mode-edit .mode-toggle-btn.ajn-btn { background: var(--ajn-accent-soft); }
 .secure-steps .muted { color: var(--text-muted, inherit); opacity: 0.8; }
 .modal-box .form-grid-2 > * { min-width: 0; }
 .modal-box .form-row input, .modal-box .form-row select { max-width: 100%; box-sizing: border-box; }
+
+.feed-viewport video[hidden], .feed-viewport img[hidden] { display: none; }
+.feed-viewport video { background: #000; }

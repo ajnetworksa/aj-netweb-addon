@@ -1984,12 +1984,15 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                         "id": d.get("id"),
                         "name": d.get("name", "Door Station"),
                         "host": d.get("host"),
-                        "brand": d.get("brand"),
+                        # the detected brand (auto-detect fills it in) - the page picks live video by it
+                        "brand": (_door_clients.get(d.get("id")) or {}).get("brand") or d.get("brand"),
                         "online": d.get("id") in _door_clients,
                         "door_1_name": d.get("door_1_name", "Door 1"),
                         "door_2_name": d.get("door_2_name", "Door 2"),
                         # smart stations: signed in to the add-on's SIP registrar (= secured, live view works)
-                        "secured": SIP.registered(d.get("id")) if d.get("brand") == "smartstation" else None,
+                        "secured": SIP.registered(d.get("id"))
+                        if ((_door_clients.get(d.get("id")) or {}).get("brand") or d.get("brand")) == "smartstation"
+                        else None,
                     }
                     for d in doors
                 ],
