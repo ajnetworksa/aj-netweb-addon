@@ -2500,6 +2500,9 @@
     const smart = isDoor && el.manualStationBrand && el.manualStationBrand.value === "smartstation";
     const sm = document.getElementById("manualStationSmart");
     if (sm) sm.style.display = smart ? "block" : "none";
+    // smart stations have no RTSP: hide the port so nobody wonders what to put there
+    const rtspPort = document.getElementById("manualStationRtspPort");
+    if (rtspPort && rtspPort.closest(".form-row")) rtspPort.closest(".form-row").style.display = smart ? "none" : "";
     if (el.manualStationGeneric) el.manualStationGeneric.style.display = on ? "block" : "none";
     const rtsp = document.getElementById("manualStationRtspUrl");
     if (rtsp) rtsp.required = on;

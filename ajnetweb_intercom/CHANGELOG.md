@@ -1,5 +1,10 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.15.2 - Station dialog scrolls
+- **Fix:** the Add / Edit door station dialog could not be scrolled on smaller screens, so the last fields and
+  *Save Station* were out of reach. Long dialogs now scroll inside the window.
+- Smart stations: the RTSP port field is hidden (these stations have no RTSP); clearer hint text.
+
 ## 1.15.1 - Smart stations found with their own login; clear login errors
 - Auto-detect tries the smart-station login with the station's own user and password first: some firmware answers
   an empty login with an error page, so the station was not recognised and the page said "not connected".
