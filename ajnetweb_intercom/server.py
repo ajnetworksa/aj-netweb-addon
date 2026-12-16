@@ -848,7 +848,7 @@ def _connect_door_station(dev: dict):
         # also fails when only the password is wrong, and must not turn the station into a "Dahua".
         hint = f"{dev.get('model', '')} {dev.get('name', '')}".upper()
         looks_hik = "HIKVISION" in hint or bool(re.search(r"\bDS-?K", hint))
-        if not client and not looks_hik and SmartStationClient.probe(host, http_port):
+        if not client and not looks_hik and SmartStationClient.probe(host, http_port, username=user, password=pwd):
             dev["brand"] = "smartstation"          # remembered once saved; no RTSP, SIP through the add-on
             return SmartStationClient(dev, ha=HA, sip=SIP), "smartstation"
         if not client and not looks_hik:

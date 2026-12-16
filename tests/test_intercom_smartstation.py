@@ -390,3 +390,10 @@ def test_door_entity_wins_over_dtmf(ss):
     c = ss.SmartStationClient({"id": "d", "host": "h", "door_1_action": "lock.aj_gate"})
     c._run_action = lambda a: a == "lock.aj_gate"
     assert c.unlock_door(1) is True
+
+
+def test_missing_password_is_said_plainly(ss):
+    """Stations added from the Scanner have no password yet: say so instead of a bare "login failed"."""
+    c = ss.SmartStationClient({"id": "d", "host": "192.0.2.9", "username": "admin", "password": ""})
+    with pytest.raises(ss.SmartStationError, match="no web password"):
+        c.login()

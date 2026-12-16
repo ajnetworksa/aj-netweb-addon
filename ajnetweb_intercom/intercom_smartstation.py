@@ -65,15 +65,23 @@ class SmartStationClient(GenericIntercomClient):
     def login(self) -> None:
         if not self.session:
             raise SmartStationError("requests missing")
+        if not self.password:
+            raise SmartStationError("no web password saved for this station - enter it in the station's settings")
         try:
             r = self.session.post(self._url("/login"), json={"username": self.username, "password": self.password},
                                   timeout=self.timeout)
-            body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
-        except (requests.RequestException, ValueError) as e:
+        except requests.RequestException as e:
             raise SmartStationError(f"station not reachable: {type(e).__name__}") from None
+        try:
+            body = r.json()
+        except ValueError:
+            body = {}
+        body = body if isinstance(body, dict) else {}
         if r.status_code != 200 or not self.session.cookies.get("session_id") or body.get("ok") is False \
                 or ("ok" not in body and body.get("code") not in OK_CODES):
-            raise SmartStationError("login refused - check the station's web password")
+            why = body.get("message") or body.get("code") or f"HTTP {r.status_code}"
+            log.warning("Smart station %s: login refused (%s) - check user and password", self.host, why)
+            raise SmartStationError(f"login refused ({why}) - check the station's web user and password")
         self._logged_in = time.time()
 
     def api(self, method: str, path: str, body=None):
@@ -104,17 +112,24 @@ class SmartStationClient(GenericIntercomClient):
         raise SmartStationError(f"{path}: login refused")
 
     @staticmethod
-    def probe(host: str, port: int = 80, timeout: int = 3) -> bool:
-        """Is this a smart station? (its web bundle serves /api/login with JSON)."""
+    def probe(host: str, port: int = 80, timeout: int = 3, username: str = "", password: str = "") -> bool:
+        """Is this a smart station? /api/login answers JSON with a "code" (with the real login when we have it:
+        some firmware answers an empty login with a plain error page)."""
         if requests is None:
             return False
-        try:
-            r = requests.post(f"http://{host}:{port}{API}/login", json={"username": "", "password": ""},
-                              timeout=timeout)
-            return r.headers.get("content-type", "").startswith("application/json") and \
-                any(k in r.text for k in ('"ok"', '"code"'))
-        except requests.RequestException:
-            return False
+        for creds in ([(username, password)] if username else []) + [("", "")]:
+            try:
+                r = requests.post(f"http://{host}:{port}{API}/login",
+                                  json={"username": creds[0], "password": creds[1]}, timeout=timeout)
+            except requests.RequestException:
+                return False
+            try:
+                body = r.json()
+            except ValueError:
+                continue
+            if isinstance(body, dict) and ("code" in body or "ok" in body):
+                return True
+        return False
 
     # -- interface used by the server
     def get_device_info(self) -> dict:

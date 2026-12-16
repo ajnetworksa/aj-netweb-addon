@@ -1,5 +1,13 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.15.1 - Smart stations found with their own login; clear login errors
+- Auto-detect tries the smart-station login with the station's own user and password first: some firmware answers
+  an empty login with an error page, so the station was not recognised and the page said "not connected".
+- Login errors say why: *no web password saved for this station* (stations added from the Scanner) or the
+  station's own message, also in the log.
+- Checked on a live station (192.168.8.61): login, DeviceInfo, SIP number 999 answers with H.264 video
+  (`profile-level-id=42000a; packetization-mode=0`) and G.711 audio.
+
 ## 1.15.0 - Smart stations: door open by DTMF, names on face and card events, refused cards
 - **Door open on smart stations without a door entity:** *Open* (page, panels, `input_button.ajnetweb_open_door_1`)
   sends the station's DTMF code (default `1`, setting *Door open code*) as SIP INFO and RTP telephone-event – during
