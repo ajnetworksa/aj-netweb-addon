@@ -139,9 +139,11 @@ H26B-V291.7551000). What works depends on the firmware:
 | Firmware | Live view / talk | Ring | Door open | Secure |
 |---|---|---|---|---|
 | with the Home Assistant module | SIP through the add-on, with a password | SIP call to the add-on | MQTT lock entity | full lock-down (below) |
-| **without** it (`GetCapabilities`: `home_assistant installed: false`) | the station's own SIP port 5060 (no password) | new `Talk` passage record (≈4 s) | no remote door open on this firmware – open it on the station | built-in PBX off; 5060 must be limited on the router |
+| **without** it (`GetCapabilities`: `home_assistant installed: false`) | the station's own SIP port 5060 (no password), dialling the *Station SIP number* (default 999) | new `Talk` passage record (≈4 s) | DTMF code over SIP (*Door open code*, default 1) – confirm the relay on site | built-in PBX off; 5060 must be limited on the router |
 
-Card and face events (`Card`, `Illegal card`, `Face` passage records) work on both.
+Face and card events work on both, with names from the station's people list: face → Home Assistant event
+`ajnetweb_access_granted` (`person`, `method`), known card → `ajnetweb_card_swiped` (`person`), unknown card
+(`Illegal card`) → `ajnetweb_access_denied`. Card numbers are not written to the log.
 
 In the Live tab smart stations open in **Video mode** (live video and sound through the add-on); *Quick pictures*
 only shows the last visitor's picture on these stations. If the video does not start, the message under the picture

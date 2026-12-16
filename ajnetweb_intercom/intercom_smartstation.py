@@ -17,8 +17,8 @@ secure() turns off what answers without a password (legacy SIP client on 5060, b
 station's Home Assistant service at this add-on with a random SIP password. Nothing here is sent to panels.
 """
 import logging
-import threading
 import re
+import threading
 import time
 
 from intercom_generic import GenericIntercomClient
@@ -56,6 +56,7 @@ class SmartStationClient(GenericIntercomClient):
         self.sip = sip
         self.session = requests.Session() if requests else None
         self._logged_in = 0.0
+        self._people = None
 
     # -- web API
     def _url(self, path: str) -> str:
@@ -188,6 +189,35 @@ class SmartStationClient(GenericIntercomClient):
                 return data if isinstance(data, (bytes, bytearray)) and data[:2] == b"\xff\xd8" else None
         return None
 
+    def unlock_door(self, door_id: int = 1) -> bool:
+        """A Home Assistant lock / button set for the door wins. Otherwise DTMF over SIP: the station accepts the
+        code (default "1") as SIP INFO and RTP telephone-event during a call. If no call is up, a short call is
+        made just for the code. Relay movement still to be confirmed on site."""
+        if self.dev.get(f"door_{int(door_id)}_action"):
+            return super().unlock_door(door_id)
+        sid = self.dev.get("id")
+        if not self.sip or not sid:
+            return False
+        code = re.sub(r"[^0-9*#]", "", str(self.dev.get("dtmf_code") or "1"))[:4] or "1"
+        call = self.sip.active_call(sid)
+        own = call is None
+        try:
+            if own:
+                call = self.sip.start_call(sid, None)        # control call, no picture
+                time.sleep(0.5)
+            for digit in code:
+                call.send_dtmf(digit)
+                time.sleep(0.25)
+            log.info("Smart station %s: door %s open code sent over SIP", self.host, door_id)
+            return True
+        except (OSError, ConnectionError) as e:
+            log.warning("Smart station %s: door open over SIP failed: %s", self.host, e)
+            return False
+        finally:
+            if own and call:
+                time.sleep(1.0)
+                call.hangup()
+
     def call_action(self, action: str) -> bool:
         sid = self.dev.get("id")
         if action in ("reject", "hangup") and self.sip and sid:
@@ -205,16 +235,46 @@ class SmartStationClient(GenericIntercomClient):
         rows = data.get("list") if isinstance(data, dict) else data
         return [r for r in rows or [] if isinstance(r, dict)]
 
+    def people(self) -> dict:
+        """{"by_id": {user id: name}, "by_card": {16-digit card: name}} from UserManager, cached 5 minutes."""
+        now = time.time()
+        if self._people and now - self._people[0] < 300:
+            return self._people[1]
+        out = {"by_id": {}, "by_card": {}}
+        try:
+            data = self.api("POST", "/device/UserManager", {})
+        except SmartStationError:
+            data = None
+        users = data.get("list") if isinstance(data, dict) else data
+        for u in users or []:
+            if not isinstance(u, dict):
+                continue
+            name = str(u.get("name") or "").strip() or f"User {u.get('employeeID') or u.get('id')}"
+            out["by_id"][str(u.get("id"))] = name
+            for c in (u.get("credentials") or {}).get("cards") or []:
+                if isinstance(c, dict) and c.get("value"):
+                    out["by_card"][str(c["value"]).strip().zfill(16)] = name
+        self._people = (now, out)
+        return out
+
     @staticmethod
-    def record_event(rec: dict):
-        """Passage record -> event dict for the server (None = not interesting)."""
+    def record_event(rec: dict, people: dict = None):
+        """Passage record -> event dict for the server (None = not interesting).
+        Modes seen: Talk, Face (name = user id), Card (name = card number), Illegal card (unknown card)."""
+        people = people or {"by_id": {}, "by_card": {}}
         mode = str(rec.get("mode") or "").strip().lower()
+        who = str(rec.get("name") or "").strip()
         if "talk" in mode or "call" in mode:
             return {"event": "ring", "source": "passage_records"}
-        if "card" in mode or "face" in mode:
-            # card_no = the station's name for the card / person; never logged or shown to panels
-            return {"event": "card_swiped", "card_no": str(rec.get("name") or "").strip(),
-                    "type": rec.get("mode") or "", "source": "passage_records"}
+        if "illegal" in mode:
+            return {"event": "access_denied", "method": "card", "card_no": who, "source": "passage_records"}
+        if "card" in mode:
+            return {"event": "card_swiped", "card_no": who, "method": "card",
+                    "person": people["by_card"].get(who.zfill(16), ""), "source": "passage_records"}
+        if "face" in mode:
+            return {"event": "access_granted", "method": "face",
+                    "person": people["by_id"].get(who, f"User {who}" if who else "Unknown person"),
+                    "source": "passage_records"}
         return None
 
     def listen_ring(self, event_callback):
@@ -234,10 +294,17 @@ class SmartStationClient(GenericIntercomClient):
                     seen.insert(0, k)
                     fresh.append(rec)
             del seen[RECORD_CACHE:]
+            people = self.people() if any("talk" not in str(r.get("mode", "")).lower() for r in fresh) else None
+            rang = set()
             for rec in reversed(fresh):
-                ev = self.record_event(rec)
+                ev = self.record_event(rec, people)
                 if not ev:
                     continue
+                if ev["event"] == "ring":
+                    # the station sometimes writes one call twice (same time, same picture)
+                    if rec.get("time") in rang:
+                        continue
+                    rang.add(rec.get("time"))
                 if ev["event"] == "ring" and (self.dev.get("ring_entity") or
                                               (self.sip and self.sip.registered(self.dev.get("id")))):
                     continue                    # the SIP registrar / ring entity already rang

@@ -1,5 +1,18 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.15.0 - Smart stations: door open by DTMF, names on face and card events, refused cards
+- **Door open on smart stations without a door entity:** *Open* (page, panels, `input_button.ajnetweb_open_door_1`)
+  sends the station's DTMF code (default `1`, setting *Door open code*) as SIP INFO and RTP telephone-event – during
+  the current call, or over a short call made just for it. The station accepts the code; the relay still has to be
+  confirmed on site with a lock connected. A Home Assistant lock / button set for the door still wins.
+- **Live video fix:** the direct SIP call now dials the station's number (setting *Station SIP number*, default
+  `999` = building number) instead of a made-up name.
+- **Face and card events with names:** the station's people list (read every 5 minutes) turns user ids and card
+  numbers into names: *Ahmed came in (face)*, *Card used: Ahmed*. New Home Assistant events
+  `ajnetweb_access_granted` (face) and `ajnetweb_access_denied` (unknown card, `Illegal card` record).
+- A call the station writes twice into its records rings only once.
+- Card numbers are no longer written to the add-on log.
+
 ## 1.14.1 - Live video in the page through WebRTC (smart stations start in video)
 - **Fix:** smart stations showed "Connecting to video feed…" forever in the Live tab: the page only showed still
   pictures (smart stations have no live picture, only the last visitor's). **Video mode** now plays the station's real

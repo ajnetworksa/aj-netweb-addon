@@ -281,12 +281,29 @@ def test_live_station_answers_are_understood(ss):
 
 def test_passage_records_become_events(ss):
     ev = ss.SmartStationClient.record_event
+    people = {"by_id": {"2": "Ahmed"}, "by_card": {"0000000008455560": "Ahmed"}}
     assert ev({"mode": "Talk"})["event"] == "ring"
-    assert ev({"mode": "Card", "name": "0008455560"}) == {"event": "card_swiped", "card_no": "0008455560",
-                                                          "type": "Card", "source": "passage_records"}
-    assert ev({"mode": "Illegal card"})["event"] == "card_swiped"
-    assert ev({"mode": "Face", "name": "Ahmed"})["event"] == "card_swiped"
+    card = ev({"mode": "Card", "name": "0000000008455560"}, people)
+    assert card["event"] == "card_swiped" and card["person"] == "Ahmed"
+    assert ev({"mode": "Card", "name": "8455560"}, people)["person"] == "Ahmed"          # padded to 16 digits
+    denied = ev({"mode": "Illegal card", "name": "123"})
+    assert denied["event"] == "access_denied" and denied["method"] == "card"
+    face = ev({"mode": "Face", "name": "2 "}, people)
+    assert face == {"event": "access_granted", "method": "face", "person": "Ahmed", "source": "passage_records"}
+    assert ev({"mode": "Face", "name": "7"})["person"] == "User 7"
     assert ev({"mode": "Password"}) is None
+
+
+def test_people_names_from_user_manager(ss):
+    c = ss.SmartStationClient({"id": "d", "host": "h"})
+    c.api = lambda m, p, b=None: [
+        {"id": 1, "name": "", "employeeID": "1", "credentials": {"faces": [{}], "cards": []}},
+        {"id": 2, "name": "Ahmed", "employeeID": "2",
+         "credentials": {"cards": [{"value": "0000000008455560"}]}}]
+    p = c.people()
+    assert p["by_id"] == {"1": "User 1", "2": "Ahmed"} and p["by_card"] == {"0000000008455560": "Ahmed"}
+    c.api = lambda *a, **k: (_ for _ in ()).throw(AssertionError("cached"))
+    assert c.people() is p
 
 
 def test_secure_without_ha_service_keeps_live_view(ss):
@@ -333,7 +350,7 @@ def test_direct_sip_call_without_registration(sip, monkeypatch):
     out, got = fake_rtsp()
     call = srv.start_call("door_1", out)
     time.sleep(0.2)
-    assert seen[0] == ["INVITE", f"sip:door@127.0.0.1:{st.getsockname()[1]};transport=tcp"]
+    assert seen[0] == ["INVITE", f"sip:999@127.0.0.1:{st.getsockname()[1]};transport=tcp"]
     assert seen[1] == "ACK" and got["methods"][0] == "ANNOUNCE"
     assert not srv.registered("door_1")                                # direct is not "secured"
     call.hangup()
@@ -341,3 +358,35 @@ def test_direct_sip_call_without_registration(sip, monkeypatch):
     assert seen[2] == "BYE"
     with pytest.raises(ConnectionError):
         srv.start_call("door_2", out, allow_direct=False)
+
+
+def test_door_open_sends_dtmf_over_a_short_call(sip, ss, monkeypatch):
+    st = socket.socket()
+    st.bind(("127.0.0.1", 0))
+    st.listen(1)
+    monkeypatch.setattr(sip, "DIRECT_SIP_PORT", st.getsockname()[1])
+    srv = sip.SipServer(station_host=lambda sid: "127.0.0.1", station_sip_user=lambda sid: "999")
+    got = []
+
+    def station():
+        c, _ = st.accept()
+        inv = read_msg(c)
+        cid = re.search(r"Call-ID: (\S+)", inv).group(1)
+        sdp = "v=0\r\nc=IN IP4 127.0.0.1\r\nm=audio 40000 RTP/AVP 0 101\r\nm=video 40002 RTP/AVP 96\r\n"
+        c.sendall((f"SIP/2.0 200 OK\r\nCall-ID: {cid}\r\nCSeq: 1 INVITE\r\nTo: <sip:999@127.0.0.1>;tag=s\r\n"
+                   f"Content-Type: application/sdp\r\nContent-Length: {len(sdp)}\r\n\r\n{sdp}").encode())
+        for _ in range(3):
+            got.append(read_msg(c))
+    threading.Thread(target=station, daemon=True).start()
+    c = ss.SmartStationClient({"id": "door_1", "host": "127.0.0.1", "dtmf_code": "1"}, sip=srv)
+    assert c.unlock_door(1) is True
+    time.sleep(0.3)
+    assert got[0].startswith("ACK ")
+    assert got[1].startswith("INFO ") and "Signal=1" in got[1] and "application/dtmf-relay" in got[1]
+    assert got[2].startswith("BYE ")                       # the short call is hung up again
+
+
+def test_door_entity_wins_over_dtmf(ss):
+    c = ss.SmartStationClient({"id": "d", "host": "h", "door_1_action": "lock.aj_gate"})
+    c._run_action = lambda a: a == "lock.aj_gate"
+    assert c.unlock_door(1) is True

@@ -418,7 +418,14 @@ def _station_host(station_id: str) -> str:
         return ((_door_clients.get(station_id) or {}).get("device") or {}).get("host", "")
 
 
-SIP = sip_station.SipServer(on_ring=lambda sid: on_sip_ring(sid), station_host=lambda sid: _station_host(sid))
+def _station_sip_user(station_id: str) -> str:
+    """Number the station answers on its own SIP port (its building number, 999 on these stations)."""
+    with _state_lock:
+        return str(((_door_clients.get(station_id) or {}).get("device") or {}).get("sip_user") or "999")
+
+
+SIP = sip_station.SipServer(on_ring=lambda sid: on_sip_ring(sid), station_host=lambda sid: _station_host(sid),
+                            station_sip_user=lambda sid: _station_sip_user(sid))
 
 
 def secure_smart_station(station_id: str, mqtt_user: str, mqtt_password: str) -> dict:
@@ -1467,7 +1474,8 @@ def on_door_event(event_info: dict):
     if not LICENSE.allowed():
         return
     ev = event_info.get("event")
-    log.info("Received Door Station Event: %s", event_info)
+    # card numbers stay out of the log (SECURITY.md)
+    log.info("Received Door Station Event: %s", {k: ("…" if k == "card_no" else v) for k, v in event_info.items()})
 
     snapshot_filename = None
     history_fn = None
@@ -1550,8 +1558,18 @@ def on_door_event(event_info: dict):
         notify_homeassistant_event("ajnetweb_door_unlocked", event_info)
     elif ev == "card_swiped":
         c_no = event_info.get("card_no", "Unknown")
-        record_visitor_event("card_swipe", f"RFID Card swiped on door reader: {c_no}")
+        who = event_info.get("person")
+        record_visitor_event("card_swipe", f"Card used: {who}" if who else f"RFID Card swiped on door reader: {c_no}")
         notify_homeassistant_event("ajnetweb_card_swiped", event_info)
+    elif ev == "access_granted":
+        # face (or other credential) accepted by the station itself: who came in, by which method
+        record_visitor_event("access_granted", f"{event_info.get('person') or 'Someone'} came in "
+                                               f"({event_info.get('method', 'face')}) at {event_info.get('station', '')}")
+        notify_homeassistant_event("ajnetweb_access_granted", {k: v for k, v in event_info.items() if k != "card_no"})
+    elif ev == "access_denied":
+        record_visitor_event("access_denied", f"Unknown {event_info.get('method', 'card')} refused at "
+                                              f"{event_info.get('station', '')}")
+        notify_homeassistant_event("ajnetweb_access_denied", event_info)
 
     # Broadcast to all live Ingress web views
     broadcast_sse(event_info)
@@ -2701,6 +2719,10 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
                 for key in ("door_1_action", "ring_entity", "camera_entity"):
                     updated[key] = str(payload.get(key) or existing.get(key) or "").strip()
             if brand_in == "smartstation":
+                updated["sip_user"] = re.sub(r"[^0-9A-Za-z_.-]", "", str(payload.get("sip_user") or
+                                                                     (existing or {}).get("sip_user") or "999"))[:20]
+                updated["dtmf_code"] = re.sub(r"[^0-9*#]", "", str(payload.get("dtmf_code") or
+                                                                 (existing or {}).get("dtmf_code") or "1"))[:4]
                 for key in ("door_1_action", "ring_entity", "camera_entity"):
                     val = updated.get(key) or str(payload.get(key) or "").strip()
                     if val and not intercom_generic.ENTITY_RE.match(val):

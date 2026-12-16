@@ -329,8 +329,26 @@ class Call:
                 return
 
     def send_dtmf(self, digit: str):
+        """SIP INFO (application/dtmf-relay) and RTP telephone-event PT 101 - the station accepts both."""
         body = f"Signal={digit}\r\nDuration=160\r\n"
         self._in_dialog("INFO", [("Content-Type", "application/dtmf-relay")], body)
+        self.send_rtp_dtmf(digit)
+
+    def send_rtp_dtmf(self, digit: str):
+        events = {**{str(i): i for i in range(10)}, "*": 10, "#": 11}
+        if digit not in events or not self.media.get("audio") or not self.audio_sock:
+            return
+        ts = self.ts & 0xFFFFFFFF
+        for i, (end, dur) in enumerate([(0, 160), (0, 320), (0, 480), (1, 640), (1, 640), (1, 640)]):
+            payload = struct.pack(">BBH", events[digit], (0x80 if end else 0) | 10, dur)
+            pkt = struct.pack(">BBHII", 0x80, (0x80 if i == 0 else 0) | 101, self.seq & 0xFFFF, ts, self.ssrc) + payload
+            self.seq += 1
+            try:
+                self.audio_sock.sendto(pkt, (self.media["ip"], self.media["audio"]))
+            except OSError:
+                return
+            time.sleep(0.02)
+        self.ts += 640
 
     def _in_dialog(self, method: str, extra: list = None, body: str = ""):
         if self.inbound:
@@ -364,9 +382,11 @@ class Call:
 class SipServer:
     """Registrar for the secured stations + call control. One instance per add-on (thread-safe)."""
 
-    def __init__(self, on_ring=None, station_host=None):
+    def __init__(self, on_ring=None, station_host=None, station_sip_user=None):
         self.on_ring = on_ring or (lambda station_id: None)
         self._station_host = station_host or (lambda station_id: "")
+        # number the station answers on its own SIP port: its building number (999 by default on these stations)
+        self._station_sip_user = station_sip_user or (lambda station_id: "999")
         self.lock = threading.Lock()
         self.regs = {}            # station_id -> {"conn", "contact", "addr", "expires"}
         self.nonces = {}          # conn id -> nonce
@@ -457,7 +477,8 @@ class SipServer:
             raise ConnectionError("unknown door station")
         conn = socket.create_connection((host, DIRECT_SIP_PORT), timeout=5)
         conn.settimeout(None)
-        d = {"conn": conn, "contact": f"sip:door@{host}:{DIRECT_SIP_PORT};transport=tcp",
+        user = re.sub(r"[^0-9A-Za-z_.-]", "", str(self._station_sip_user(station_id) or "999")) or "999"
+        d = {"conn": conn, "contact": f"sip:{user}@{host}:{DIRECT_SIP_PORT};transport=tcp",
              "addr": (host, DIRECT_SIP_PORT), "expires": float("inf"), "username": ""}
         with self.lock:
             self.direct[station_id] = d
@@ -569,7 +590,7 @@ class SipServer:
         ev.wait(timeout)
         return self.waiters.pop((call_id, cseq), [None, None])[1]
 
-    def start_call(self, station_id: str, rtsp_output: str, allow_direct: bool = True) -> Call:
+    def start_call(self, station_id: str, rtsp_output, allow_direct: bool = True) -> Call:
         """Answer the station's ring if it rings, else call it; publish its media to go2rtc."""
         with self.lock:
             reg = self.regs.get(station_id)
@@ -627,6 +648,8 @@ class SipServer:
         if not call.media.get("ip"):
             call.media["ip"] = reg["addr"][0]
         call.answered.set()
+        if rtsp_output is None:
+            return call                      # control call (door open by DTMF): no picture needed
         try:
             call.publisher = RtspPublisher(rtsp_output, call.media.get("video_fmtp") or "packetization-mode=1")
         except (OSError, ValueError, ConnectionError):

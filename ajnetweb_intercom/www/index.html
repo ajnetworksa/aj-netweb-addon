@@ -918,7 +918,16 @@
                 <label for="manualStationSmartRing">Ring also from (HA entity, optional)</label>
                 <input type="text" id="manualStationSmartRing" placeholder="event.… from the station's MQTT" />
               </div>
+              <div class="form-row">
+                <label for="manualStationSmartSipUser">Station SIP number</label>
+                <input type="text" id="manualStationSmartSipUser" maxlength="20" placeholder="999 (building number)" />
+              </div>
+              <div class="form-row">
+                <label for="manualStationSmartDtmf">Door open code (DTMF)</label>
+                <input type="text" id="manualStationSmartDtmf" maxlength="4" inputmode="numeric" placeholder="1" />
+              </div>
             </div>
+            <p class="form-hint">Without a door entity, Open sends the DTMF code to the station over a short SIP call.</p>
           </div>
           <div id="manualStationGeneric" style="display:none;">
             <p class="form-hint">For any door station with an RTSP camera (Akuvox, 2N, DoorBird, Reolink, ONVIF doorbells, &hellip;).

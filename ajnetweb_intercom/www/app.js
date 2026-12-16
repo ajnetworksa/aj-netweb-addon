@@ -44,7 +44,8 @@
   }
 
   const BRAND_LABEL = { hikvision: "Hikvision", dahua: "Dahua", generic: "Other brand", smartstation: "Smart station" };
-  const SMART_FIELDS = [["manualStationSmartDoor", "door_1_action"], ["manualStationSmartRing", "ring_entity"]];
+  const SMART_FIELDS = [["manualStationSmartDoor", "door_1_action"], ["manualStationSmartRing", "ring_entity"],
+    ["manualStationSmartSipUser", "sip_user"], ["manualStationSmartDtmf", "dtmf_code"]];
   const state = {
     configured: false,
     brand: "auto",
