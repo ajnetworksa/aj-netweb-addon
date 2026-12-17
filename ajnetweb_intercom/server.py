@@ -455,7 +455,17 @@ def secure_smart_station(station_id: str, mqtt_user: str, mqtt_password: str) ->
     if any(st["ok"] is False and st["step"].startswith("Sign in") for st in steps):
         return {"ok": False, "steps": steps}
     if getattr(client, "mode", "registered") == "direct":
-        # no Home Assistant service in this firmware: its SIP port is the only way to the picture
+        # no Home Assistant service in this firmware: its SIP port is the only way to the picture. Its own SIP
+        # client signs in here only for the door bell (secure() above); our calls keep going to port 5060.
+        sip_station.set_account_mode(station_id, "client")
+        deadline = time.time() + 25
+        while time.time() < deadline and not SIP.registered(station_id):
+            time.sleep(1)
+        steps.append({"step": "Door bell reaches Home Assistant (station signed in with a password)",
+                      "ok": SIP.registered(station_id),
+                      "detail": "" if SIP.registered(station_id) else
+                      f"not yet - the station must reach TCP {sip_station.SIP_PORT} on {my_ip}; until then a ring only "
+                      "shows up after the call (passage record)"})
         hole = sip_station.sip_answers_without_password(host, 5060)
         steps.append({"step": "Port 5060 answers calls without a password", "ok": False if hole else None,
                       "detail": "this firmware cannot close it (live view needs it): allow it only from Home "

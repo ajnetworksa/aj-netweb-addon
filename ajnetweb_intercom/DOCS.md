@@ -166,7 +166,7 @@ H26B-V291.7551000). What works depends on the firmware:
 | Firmware | Live view / talk | Ring | Door open | Secure |
 |---|---|---|---|---|
 | with the Home Assistant module | SIP through the add-on, with a password | SIP call to the add-on | MQTT lock entity | full lock-down (below) |
-| **without** it (`GetCapabilities`: `home_assistant installed: false`) | the station's own SIP port 5060 (no password), dialling the *Station SIP number* (default 999) | new `Talk` passage record (≈4 s) | DTMF code over SIP (*Door open code*, default 1) – confirm the relay on site | built-in PBX off; 5060 must be limited on the router |
+| **without** it (`GetCapabilities`: `home_assistant installed: false`) | the station's own SIP port 5060 (no password), dialling the *Station SIP number* (default 999) | after **Secure**: at once – the station's own SIP client signs in to this add-on with a password (TCP 5070) and its call rings here; before that only a `Talk` passage record after the call | DTMF code over SIP (*Door open code*, default 1) – confirm the relay on site | built-in PBX off; SIP client signs in here; 5060 must be limited on the router |
 
 Face and card events work on both, with names from the station's people list: face → Home Assistant event
 `ajnetweb_access_granted` (`person`, `method`), known card → `ajnetweb_card_swiped` (`person`), unknown card

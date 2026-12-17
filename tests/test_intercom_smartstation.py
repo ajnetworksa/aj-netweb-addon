@@ -317,14 +317,34 @@ def test_secure_without_ha_service_keeps_live_view(ss):
             return False
 
         def api(self, method, path, body=None):
-            calls.append(path)
+            calls.append((path, body))
             return {}
     c = S({"id": "d", "host": "h"})
     steps = c.secure("Gate", {"username": "u", "password": "p"}, "192.0.2.5", {})
     assert c.mode == "direct"
-    assert "/device/sip-server/settings/set" in calls
-    assert "/device/SipManager/SetClientConfig" not in calls          # would switch off the only live view
+    assert any(p == "/device/sip-server/settings/set" for p, _ in calls)
+    # the station's own SIP client is switched ON (never off - it is the only live view) and signs in to the add-on,
+    # so a visitor's call rings in Home Assistant at once
+    cfg = next(b for p, b in calls if p == "/device/SipManager/SetClientConfig")
+    assert cfg["enabled"] is True and cfg["transport"] == "TCP"
+    assert (cfg["serverAddress"], cfg["serverPort"], cfg["username"], cfg["password"]) == ("192.0.2.5", 5070, "u", "p")
     assert any("not in this firmware" in (s["detail"] or "") for s in steps)
+    assert all("p" != s["detail"] for s in steps)
+
+
+def test_station_signed_in_for_rings_is_still_called_on_5060(sip, tmp_path):
+    """A station whose own client signs in only for rings ("client" mode): our calls go to its port 5060."""
+    acc = sip.account_for("door_1")
+    srv = sip.SipServer(station_host=lambda sid: "127.0.0.1")
+    srv.regs["door_1"] = {"conn": None, "contact": "sip:x@127.0.0.1:1;transport=tcp", "addr": ("127.0.0.1", 1)}
+    used = []
+    srv._direct_link = lambda sid: used.append(sid) or (_ for _ in ()).throw(ConnectionError("no station here"))
+    assert not sip.calls_direct("door_1")
+    sip.set_account_mode("door_1", "client")
+    assert sip.calls_direct("door_1") and sip.account_for("door_1") == {**acc, "mode": "client"}
+    with pytest.raises(ConnectionError):
+        srv.start_call("door_1", None)
+    assert used == ["door_1"]
 
 
 def test_direct_sip_call_without_registration(sip, monkeypatch):

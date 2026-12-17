@@ -73,6 +73,20 @@ def account_for(station_id: str, create: bool = True) -> dict:
         return dict(acc or {})
 
 
+def set_account_mode(station_id: str, mode: str) -> None:
+    """"client": the station's own SIP client (the password-less 5060 stack) signs in with this account, only so its
+    rings reach the add-on - calls to the station still go to its port 5060 (that stack answers them reliably)."""
+    with _secrets_lock:
+        data = load_secrets()
+        if isinstance(data.get(station_id), dict) and data[station_id].get("mode") != mode:
+            data[station_id]["mode"] = mode
+            save_secrets(data)
+
+
+def calls_direct(station_id: str) -> bool:
+    return account_for(station_id, create=False).get("mode") == "client"
+
+
 def forget_account(station_id: str) -> None:
     with _secrets_lock:
         data = load_secrets()
@@ -596,6 +610,8 @@ class SipServer:
         with self.lock:
             reg = self.regs.get(station_id)
             pending = self.pending.pop(station_id, None)
+        if reg and not pending and allow_direct and calls_direct(station_id):
+            reg = None                       # signed in only for its rings: our own calls go to its port 5060
         if not reg:
             if not allow_direct:
                 raise ConnectionError("the door station is not registered - press 'Secure this station' again")

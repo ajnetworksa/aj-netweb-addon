@@ -17,6 +17,7 @@ secure() turns off what answers without a password (legacy SIP client on 5060, b
 station's Home Assistant service at this add-on with a random SIP password. Nothing here is sent to panels.
 """
 import logging
+import os
 import re
 import threading
 import time
@@ -32,6 +33,7 @@ except ImportError:  # unit tests
 
 API = "/api"
 PYTHON = "/usr/bin/python3"
+SIP_REGISTRAR_PORT = int(os.environ.get("AJN_SIP_PORT", "5070"))   # sip_station.SIP_PORT (no import: keeps this module light)
 OK_CODES = (None, 0, "0", 200, "200", "OK", "ok", "success")
 POLL_SEC = 4                     # passage records: how often they are read for ring / card / face
 RECORD_CACHE = 60
@@ -387,6 +389,13 @@ class SmartStationClient(GenericIntercomClient):
                                     "station's own SIP port; ask the vendor for firmware with the module"})
             step("Turn off the built-in PBX (default accounts)",
                  lambda: self.api("POST", "/device/sip-server/settings/set", {"enabled": False}) and None)
+            # the door bell: the station's own SIP client signs in to this add-on with a password, so a visitor's
+            # call reaches Home Assistant at once (without it only a "Talk" record shows up, after the call)
+            step("Door bell: the station's SIP client signs in to this add-on",
+                 lambda: self.api("POST", "/device/SipManager/SetClientConfig", {
+                     "enabled": True, "serverAddress": my_ip, "serverPort": int(SIP_REGISTRAR_PORT),
+                     "username": account["username"], "password": account["password"], "domain": my_ip,
+                     "transport": "TCP", "dtmfCodes": ["1", "2", "3", "4"]}) and None)
             self.mode = "direct"
             return steps
         self.mode = "registered"
