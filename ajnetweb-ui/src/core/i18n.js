@@ -53,6 +53,7 @@ export const STRINGS = {
     no_intercom_camera: "No door station camera yet. It appears after the Intercom add-on has set it up.",
     mic_denied: "The microphone is not allowed on this screen.", talk_unavailable: "Talking is not available on this door station yet.",
     live_failed: "Live video did not start. Showing the last picture.",
+    connecting: "Connecting…", prev_camera: "Previous camera", next_camera: "Next camera",
     new_devices_hint: "These show under **General**. Give each one a room (Settings → Devices → the device → ✏️ Area) and it moves to that room on every screen by itself.",
   },
   ar: {
@@ -109,6 +110,7 @@ export const STRINGS = {
     no_intercom_camera: "لا توجد كاميرا لمحطة الباب بعد. ستظهر بعد أن تجهّزها إضافة الإنتركم.",
     mic_denied: "الميكروفون غير مسموح على هذه الشاشة.", talk_unavailable: "التحدث غير متاح في محطة الباب هذه حالياً.",
     live_failed: "لم يبدأ الفيديو المباشر. تُعرض آخر صورة.",
+    connecting: "جارٍ الاتصال…", prev_camera: "الكاميرا السابقة", next_camera: "الكاميرا التالية",
     new_devices_hint: "تظهر هذه الأجهزة ضمن **عام**. حدّد غرفة لكل جهاز (الإعدادات ← الأجهزة ← الجهاز ← ✏️ المنطقة) وسينتقل إلى تلك الغرفة في كل الشاشات تلقائياً.",
   },
 };

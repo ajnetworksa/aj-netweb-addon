@@ -149,3 +149,18 @@ def test_smart_station_streams_are_in_the_go2rtc_config(srv, monkeypatch):
     assert "sip_relay.py video door_9 {output}" in cfg and "#backchannel=1" in cfg
     assert "webpw" not in cfg
     assert srv._go2rtc["streams"] == {"ajn_door_9"}
+
+
+def test_rtsp_stations_are_in_the_go2rtc_config_too(srv, monkeypatch):
+    """Every connected door station has its stream in go2rtc's own file, so its Home Assistant camera works after
+    every go2rtc start; Hikvision gets the ISAPI talk back-channel."""
+    class Hik:
+        def get_rtsp_url(self):
+            return "rtsp://admin:pw@192.0.2.1:554/Streaming/Channels/101"
+    dev = {"id": "door_1", "name": "Hik", "host": "192.0.2.1", "brand": "hikvision", "username": "admin", "password": "pw"}
+    monkeypatch.setattr(srv, "_door_stations_list", [dev])
+    monkeypatch.setattr(srv, "_door_clients", {"door_1": {"client": Hik(), "brand": "hikvision", "device": dev}})
+    cfg = srv.go2rtc_config_text()
+    assert "streams:\n  ajn_door_1:\n" in cfg
+    assert '"rtsp://admin:pw@192.0.2.1:554/Streaming/Channels/101"' in cfg and '"isapi://admin:pw@192.0.2.1:80/"' in cfg
+    assert srv.camera_station_devices()["ajn_door_1"][2] == "hikvision"

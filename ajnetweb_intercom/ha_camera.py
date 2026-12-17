@@ -7,8 +7,8 @@ needs a normal Home Assistant camera. The add-on creates one with HA's own Gener
 - stream:  rtsp://127.0.0.1:18554/ajn_<station>   our go2rtc. It listens on the host's loopback only (the add-on runs
            on the host network, like Home Assistant), so nothing new is reachable from the LAN. HA's own go2rtc turns
            it into WebRTC for the browser; the SIP call to the station starts only while someone watches.
-- picture: http://127.0.0.1:<port>/api/snapshot?station_id=<station>   the station's last picture. Thumbnails never
-           start a call, so dashboards that stay open don't keep the station busy.
+- picture: http://127.0.0.1:<port>/api/snapshot?station_id=<station>   the station's snapshot (smart stations: the last
+           visitor photo). Thumbnails never start a SIP call, so open dashboards don't keep a smart station busy.
 
 No passwords or station addresses go into Home Assistant. The entity is camera.ajnetweb_<station> (INTEGRATION.md
 registry, owner: Intercom). If someone deletes the camera in HA, the add-on does not create it again.

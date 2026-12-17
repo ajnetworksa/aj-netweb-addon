@@ -8,6 +8,11 @@
   ringing station has an AJ Netweb camera (Intercom add-on 1.16.0+). Room Access `door_station` / `open_doors` apply.
 - `camera.ajnetweb_*` cameras are left out of the camera rows: a live wall-panel tile would keep the door station in a
   call all day.
+- **Cameras without leaving the dashboard (kiosk panels):** a tap on a camera tile opens the new AJ Netweb
+  full-screen viewer – live video (HA WebRTC, MJPEG fallback), next / previous camera by arrow, swipe or keyboard,
+  sound, back button closes it – instead of Home Assistant's dialog. Live tiles on the Wall Panel and the Cameras page
+  are now AJ Netweb camera cards with `live: true` (were HA picture-entity cards): same look, tap opens the viewer,
+  the stream pauses while the screen is hidden.
 
 ## 3.23.1 - Security headers
 - Every page and answer now carries a Content-Security-Policy (scripts only from the add-on itself, no inline code,

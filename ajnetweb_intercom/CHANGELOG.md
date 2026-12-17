@@ -1,14 +1,17 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
 ## 1.16.0 - Door station on the dashboard for every user
-- **New:** every smart station gets a normal Home Assistant camera, `camera.ajnetweb_<station>` (Generic Camera
-  integration, entry *AJ Netweb · <station>*), so every user can watch it on the dashboard, not only administrators on
-  the add-on page. Video = the add-on's local stream (127.0.0.1 only), picture = the station's last photo; no address,
+- **New:** every door station (smart stations, Hikvision, Dahua and RTSP stations) gets a normal Home Assistant
+  camera, `camera.ajnetweb_<station>` (Generic Camera integration, entry *AJ Netweb · <station>*), so every user can
+  watch it on the dashboard, not only administrators on the add-on page. A station with its own *Camera entity* set in
+  the add-on keeps that one. Video = the add-on's local stream (127.0.0.1 only), picture = the station's last photo; no address,
   login or password goes into Home Assistant. The call runs only while someone watches. Deleted cameras are not
   created again.
 - `sensor.ajnetweb_doorbell` has a new attribute `cameras` = `[{station, name, camera}]` (INTEGRATION.md C13); on a
   ring the camera of the station that rang is the popup's camera.
 - Station pictures for Home Assistant are cached for a second, so open dashboards don't hammer the station.
+- Every station's live stream is now written into go2rtc's own (private) settings file, so it is there after every
+  go2rtc start; go2rtc restarts once when stations are added or changed.
 - Needs AJ Netweb Dashboard Suite 3.24.0 for the new Intercom card.
 
 ## 1.15.4 - Door open no longer rings again; notifications open the dashboard

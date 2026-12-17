@@ -23,21 +23,24 @@ Versions at the time of writing:
 
 ## Intercom 1.16.0 + Dashboard 3.24.0 – door station on the dashboard for every user (local)
 
-**Asked for:** use the intercom from the dashboard (live view and controls, like the add-on page), not only as admin.
+**Asked for:** use the intercom and the cameras from the dashboard (live view and controls), never the add-on pages:
+clients' panels run locked-down kiosk dashboards.
 
-**Done:** the Intercom add-on creates one Home Assistant camera per smart station (`camera.ajnetweb_<station>`,
+**Done:** the Intercom add-on creates one Home Assistant camera per door station (all brands) (`camera.ajnetweb_<station>`,
 Generic Camera integration, stream = the add-on's loopback RTSP, picture = last station photo, nothing secret
 inside) and lists them in `sensor.ajnetweb_doorbell` `cameras`. New card `custom:ajnetweb-intercom-card`: live video
 through HA's own WebRTC (any user), sound, Talk, Answer / Hang up, Open (tap twice), EN/AR. The strategy adds it to
 Home → Access, Security → Door station and the doorbell popup; `camera.ajnetweb_*` stay out of the camera rows.
+Camera tiles open a new AJ Netweb full-screen viewer (live, next/previous, back button) instead of HA's dialog;
+live tiles are AJ Netweb camera cards with `live: true` instead of HA picture-entity.
 
 **Decisions:** HA camera instead of opening the add-on page to non-admins (the page is the installer's tool);
 thumbnails come from the station's photo so open dashboards never keep the station in a call; a camera deleted by
 the user is not recreated.
 
 **Open:** Talk through HA's WebRTC depends on HA's go2rtc taking the browser's audio to our RTSP back-channel – to be
-tested on site (the card says so when it can't; the add-on page always can). Hikvision/Dahua stations keep using
-their own HA cameras for now.
+tested on site (the card says so when it can't; the add-on page always can). NVR channels reach the dashboard only
+with CCTV option `ha_camera_entities` (off by default, so existing HA camera integrations get no duplicates).
 
 ---
 

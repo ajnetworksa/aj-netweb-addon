@@ -98,10 +98,12 @@ rest_command:
 
 ### 2b. Door station on the dashboard for every user (AJ Netweb Intercom card)
 The add-on page is for administrators only. So that everyone (phones, wall panels) can watch and answer:
-- For every **smart station** the add-on creates a normal Home Assistant camera, **`camera.ajnetweb_<station>`**,
+- For every **door station** (smart stations, Hikvision, Dahua, RTSP stations) the add-on creates a normal Home
+  Assistant camera, **`camera.ajnetweb_<station>`**,
   with Home Assistant's own *Generic Camera* integration (Settings → Devices & services → Generic Camera, entry
   *AJ Netweb · <station>*). Its video is the add-on's local stream (`rtsp://127.0.0.1:18554/…`, only reachable on the
-  Home Assistant machine) and its picture is the station's last photo. No address, login or password goes into it.
+  Home Assistant machine) and its picture is the station's current snapshot (smart stations: the last visitor
+  photo). No address, login or password goes into it. A station with its own *Camera entity* keeps that one.
   Home Assistant opens the stream once while creating it (one short call to the station).
 - The call to the station runs only while someone watches; picture thumbnails never start a call.
 - `sensor.ajnetweb_doorbell` attribute `cameras` lists them: `[{station, name, camera}]`. On a ring, the camera of the

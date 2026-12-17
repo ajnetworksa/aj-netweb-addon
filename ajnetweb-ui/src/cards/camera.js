@@ -1,10 +1,16 @@
 // custom:ajnetweb-camera-card - clean camera tile. Shows the camera's signed snapshot URL
-// (entity_picture) refreshed every few seconds; tap opens HA's live stream dialog.
+// (entity_picture) refreshed every few seconds; tap opens the AJ Netweb full-screen viewer (live video for every
+// user, arrows to the other cameras of `group`) - no HA dialog, so it works on locked-down kiosk panels.
+//   group: [camera ids]     the cameras the viewer can step through (the strategy sets it); default this one
+//   tap: viewer | more-info  default viewer
+//   live: true              live video right in the tile (HA WebRTC; wall panels), snapshots when it can't
 //   controls: [entity ids]  gate / garage / lock buttons on the picture (tap twice to act), e.g. the
 //                           access devices of the same area - open the gate while watching the camera
 import { AjnBase, OFFLINE, bindGestures, esc } from "../core/base.js";
 import { niceName } from "../core/model.js";
 import { COLORS } from "../core/styles.js";
+import { openCameraViewer } from "./camera-viewer.js";
+import { mjpegUrl, startLive } from "../core/live.js";
 
 export class AjnetwebCameraCard extends AjnBase {
   static getStubConfig(hass) {
@@ -33,13 +39,80 @@ export class AjnetwebCameraCard extends AjnBase {
     const every = Math.max(2, Number(this._config && this._config.refresh) || 8) * 1000;
     this._timer = setInterval(() => this._refresh(), every);
     this._visible = !document.hidden;
-    this._vis = () => (this._visible = !document.hidden);
+    this._vis = () => {
+      this._visible = !document.hidden;
+      if (!this._visible) this._stopTileLive();      // a hidden screen never keeps a stream open
+      else this._startTileLive();
+    };
     document.addEventListener("visibilitychange", this._vis);
+    this._startTileLive();
   }
 
   disconnectedCallback() {
     clearInterval(this._timer);
     document.removeEventListener("visibilitychange", this._vis);
+    this._stopTileLive();
+  }
+
+  // ---- live video in the tile (config live: true)
+  _startTileLive() {
+    const c = this._config;
+    if (!c || !c.live || !this._hass || !this.isConnected || this._tileLive || document.hidden) return;
+    if (this._viewer && this._viewer.isConnected) return;   // the full-screen viewer has the stream
+    if (this._liveRetry && Date.now() < this._liveRetry) return;
+    const st = this.st(c.entity);
+    if (!st || OFFLINE.includes(st.state)) return;
+    if (!this._liveVideo) {
+      const v = document.createElement("video");
+      v.className = "lv";
+      v.muted = true;
+      v.autoplay = true;
+      v.playsInline = true;
+      v.setAttribute("playsinline", "");
+      v.hidden = true;
+      this._liveVideo = v;
+    }
+    const run = (this._liveRun = (this._liveRun || 0) + 1);
+    this._tileLive = { pending: true };
+    startLive(this._hass, c.entity, this._liveVideo, {
+      onPlaying: () => { if (run === this._liveRun && this._liveVideo) { this._liveVideo.hidden = false; this._liveFails = 0; } },
+      onFail: () => {
+        if (run !== this._liveRun) return;
+        if (this._liveVideo) this._liveVideo.hidden = true;
+        // cameras without WebRTC (e.g. MJPEG cameras): HA's MJPEG proxy in the tile instead
+        const mj = mjpegUrl(this.st(c.entity));
+        if (mj && this._liveVideo) {
+          const img = document.createElement("img");
+          img.className = "lv";
+          img.src = mj;
+          img.onerror = () => { img.remove(); };
+          this._liveVideo.replaceWith(img);
+          this._liveImg = img;
+          this._tileLive = { stop: () => { img.removeAttribute("src"); img.replaceWith(this._liveVideo); this._liveImg = null; } };
+          return;
+        }
+        this._tileLive = null;
+        this._liveFails = (this._liveFails || 0) + 1;
+        this._liveRetry = Date.now() + Math.min(15, 2 ** (this._liveFails - 1)) * 60000;   // 1, 2, 4 … 15 min
+      },
+    }).then((session) => {
+      if (run !== this._liveRun || !this.isConnected) session.stop();
+      else if (this._tileLive && this._tileLive.pending) this._tileLive = session;
+    });
+    this._mountLive();
+  }
+
+  _stopTileLive() {
+    this._liveRun = (this._liveRun || 0) + 1;
+    if (this._tileLive && this._tileLive.stop) this._tileLive.stop();
+    this._tileLive = null;
+    if (this._liveVideo) this._liveVideo.hidden = true;
+  }
+
+  _mountLive() {
+    const card = this.shadowRoot && this.shadowRoot.querySelector("ha-card");
+    const el = this._liveImg || this._liveVideo;
+    if (card && el && el.parentNode !== card) card.insertBefore(el, card.querySelector(".shade"));
   }
 
   _url() {
@@ -52,6 +125,7 @@ export class AjnetwebCameraCard extends AjnBase {
 
   _refresh() {
     if (!this._visible) return;
+    if (this._config.live && !this._tileLive) this._startTileLive();
     const img = this.shadowRoot && this.shadowRoot.querySelector("img.next");
     const url = this._url();
     if (!img || !url) return;
@@ -69,6 +143,9 @@ export class AjnetwebCameraCard extends AjnBase {
       ha-card { position: relative; aspect-ratio: 16 / 9; background: #0b0d12; border: none; }
       img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
       img.next { opacity: 0; pointer-events: none; }
+      video.lv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #0b0d12; }
+      video.lv[hidden] { display: none; }
+      img.lv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
       .shade { position: absolute; inset: auto 0 0 0; height: 55%; background: linear-gradient(180deg, transparent, rgba(0,0,0,.6)); }
       .label { position: absolute; left: 12px; bottom: 10px; right: 12px; display: flex; align-items: center; gap: 8px;
                color: #fff; font-size: 14px; font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,.4); }
@@ -122,7 +199,8 @@ export class AjnetwebCameraCard extends AjnBase {
       cur.onerror = () => card.classList.add("broken");
       cur.onload = () => card.classList.remove("broken");
     }
-    bindGestures(card, { onTap: () => this.moreInfo(c.entity) });
+    bindGestures(card, { onTap: () => this._openViewer() });
+    if (c.live) { this._mountLive(); this._startTileLive(); }
     this.shadowRoot.querySelectorAll(".cb").forEach((b) => {
       b.addEventListener("pointerdown", (e) => e.stopPropagation());
       b.addEventListener("pointerup", (e) => e.stopPropagation());
@@ -143,6 +221,25 @@ export class AjnetwebCameraCard extends AjnBase {
         this._act(b.dataset.ctl);
       });
     });
+  }
+
+  _openViewer() {
+    const c = this._config;
+    if (c.tap === "more-info") return this.moreInfo(c.entity);
+    this._stopTileLive();                               // one stream at a time: the viewer takes over
+    this._liveRetry = 0;
+    const group = (Array.isArray(c.group) && c.group.includes(c.entity) ? c.group : [c.entity]).filter((id) => this.st(id));
+    this._viewer = openCameraViewer(this, this._hass, { cameras: group, index: Math.max(0, group.indexOf(c.entity)),
+                                                        language: c.language });
+  }
+
+  set hass(hass) {
+    super.hass = hass;
+    if (this._viewer && this._viewer.isConnected) this._viewer.update(hass);
+  }
+
+  get hass() {
+    return super.hass;
   }
 
   getCardSize() {

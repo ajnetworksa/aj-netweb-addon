@@ -87,8 +87,14 @@ entity: camera.driveway
 name: Driveway
 refresh: 8                   # seconds between snapshots (min 2); paused when the app is in background
 controls: [switch.main_gate_relay, cover.garage_door]   # optional buttons on the picture (tap twice)
+live: false                  # true: live video right in the tile (HA WebRTC), snapshots when it can't
+group: [camera.driveway, camera.garden]   # cameras the full-screen viewer can step through (strategy sets it)
+tap: viewer                  # viewer (default) | more-info (HA's own dialog)
 ```
-Tap opens HA's camera dialog with live video.
+Tap opens the **AJ Netweb full-screen viewer**: live video through Home Assistant's own WebRTC for every user,
+falling back to HA's MJPEG picture stream; arrows, swipe and the keyboard go to the other cameras of `group`; sound
+on/off; closes with ✕, the backdrop, Esc or the phone's back button. No HA dialog and no add-on page, so it works on
+locked-down kiosk panels. A live tile stops its stream while the screen is hidden or the viewer is open.
 
 ### `custom:ajnetweb-header-card`
 
@@ -493,7 +499,6 @@ These are maintained by Home Assistant and migrate automatically — prefer them
 | `heading` | Section titles (tap → page) | `heading_style: title | subtitle`, `badges` |
 | `tile` + features | Alarm panel (`alarm-modes`) | Features: `light-brightness`, `cover-position`, `target-temperature`, `climate-hvac-modes`, `fan-speed`, `lock-commands`, `alarm-modes`, `vacuum-commands` |
 | `thermostat` | Room pages (full AC control) | Add `features: [{type: climate-hvac-modes, hvac_modes: [...]}]` |
-| `picture-entity` | Live cameras on the Wall Panel | `camera_view: live` |
 | `media-control` | Hand-edited dashboards | Replaced by `ajnetweb-music-card` in generated pages |
 | `entity-filter` | "Open right now", Installer page lists | `conditions:` like conditional cards |
 | `markdown` | Installer support info | Supports templates `{{ states(...) }}` |

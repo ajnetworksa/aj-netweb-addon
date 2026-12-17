@@ -212,10 +212,10 @@ export async function generateDashboard(config, rawHass) {
     ...(opts.layout ? { layout: opts.layout } : {}), ...(e.group === "access" ? { access: true } : {}),
     grid_options: { columns: opts.layout === "wide" || e.domain === "climate" ? 12 : 6 },
   });
-  const camera = (e, live) => (live
-    ? { type: "picture-entity", entity: e.entity_id, name: e.name, camera_view: "live", show_state: false,
-        grid_options: { columns: 6 } }
-    : { type: "custom:ajnetweb-camera-card", entity: e.entity_id, name: e.name, grid_options: { columns: 6 },
+  // live: video right in the tile (HA WebRTC). Tap = AJ Netweb full-screen viewer, never HA's dialog (kiosk panels)
+  const camera = (e, live) => ({ type: "custom:ajnetweb-camera-card", entity: e.entity_id, name: e.name, grid_options: { columns: 6 },
+        ...(live ? { live: true } : {}),
+        group: cams().map((c) => c.entity_id),   // the full-screen viewer steps through the user's cameras
         // the gate / garage / lock of the same area right on the picture
         // (only on the first camera of each area, so several cameras of one area don't repeat them)
         ...(() => {

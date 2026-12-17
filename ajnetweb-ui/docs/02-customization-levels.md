@@ -135,7 +135,7 @@ strategy:
     hide_sidebar: non_admins
     menu: { settings: admins, studio: admins, exit_kiosk: admins, appearance: all, pages: all,
             profile: all, reload: all }
-  panel_live_cameras: true            # live video on the Wall Panel page
+  panel_live_cameras: true            # live video in the camera tiles of the Wall Panel page (tap = full-screen viewer)
   cameras_live: false                 # live video on the Cameras page (more bandwidth)
   shortcuts:                          # extra buttons on Home (e.g. add-on panels, other dashboards)
     - name: Door station

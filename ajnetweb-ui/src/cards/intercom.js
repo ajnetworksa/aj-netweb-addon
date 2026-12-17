@@ -16,8 +16,7 @@
 import { AjnBase, OFFLINE, bindGestures, esc, haptic } from "../core/base.js";
 import { niceName } from "../core/model.js";
 import { COLORS } from "../core/styles.js";
-
-const LIVE_TIMEOUT_MS = 15000;
+import { startLive } from "../core/live.js";
 
 export class AjnetwebIntercomCard extends AjnBase {
   static getStubConfig() {
@@ -286,7 +285,7 @@ export class AjnetwebIntercomCard extends AjnBase {
     }
   }
 
-  // ---------------------------------------------------------------- live video (HA camera WebRTC)
+  // ---------------------------------------------------------------- live video (HA camera WebRTC, core/live.js)
   async _startLive(withMic) {
     const cam = this._cam();
     if (!cam || !this._el) return;
@@ -302,96 +301,45 @@ export class AjnetwebIntercomCard extends AjnBase {
       }
     }
     if (run !== this._run) { if (mic) mic.getTracks().forEach((t) => t.stop()); return; }
-    let cfg = {};
-    try {
-      cfg = (await this._hass.callWS({ type: "camera/webrtc/get_client_config", entity_id: cam })) || {};
-    } catch (e) { /* older HA: defaults */ }
-    const pc = new RTCPeerConnection((cfg && cfg.configuration) || {});
-    this._pc = pc;
     this._mic = mic;
-    pc.addTransceiver("video", { direction: "recvonly" });
-    if (mic) {
-      const tr = pc.addTransceiver("audio", { direction: "sendrecv" });
-      await tr.sender.replaceTrack(mic.getAudioTracks()[0]);
-    } else {
-      pc.addTransceiver("audio", { direction: "recvonly" });
-    }
-    if (cfg && cfg.dataChannel) pc.createDataChannel(cfg.dataChannel);
-    const media = new MediaStream();
-    pc.ontrack = (e) => {
-      media.addTrack(e.track);
-      this._el.vid.srcObject = media;
-    };
-    this._el.vid.onplaying = () => {
-      this._el.vid.hidden = false;
-      this._el.pic.hidden = true;
-      this._el.empty.hidden = true;
-      clearTimeout(this._liveT);
-    };
+    this._pc = { pending: true };                       // "live" while it connects
     if (keepSound || mic) this._el.vid.muted = false;
-    pc.onconnectionstatechange = () => {
-      if (["failed", "closed"].includes(pc.connectionState) && pc === this._pc) this._fallback();
-    };
-    let session = null;
-    const queued = [];
-    const send = (c) => this._hass.callWS({ type: "camera/webrtc/candidate", entity_id: cam, session_id: session, candidate: c }).catch(() => {});
-    pc.onicecandidate = (e) => {
-      if (!e.candidate) return;
-      const c = { candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex };
-      if (session) send(c); else queued.push(c);
-    };
     this._setLabels();
-    this._liveT = setTimeout(() => { if (pc === this._pc && this._el.vid.hidden) this._fallback(); }, LIVE_TIMEOUT_MS);
-    try {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      this._unsub = await this._hass.connection.subscribeMessage(async (msg) => {
-        if (pc !== this._pc) return;
-        if (msg.type === "session") {
-          session = msg.session_id;
-          queued.splice(0).forEach(send);
-        } else if (msg.type === "answer") {
-          await pc.setRemoteDescription({ type: "answer", sdp: msg.answer });
-          if (mic && !this._answerTakesAudio(msg.answer)) {
-            this._note(this.t("talk_unavailable"));
-            mic.getTracks().forEach((t) => t.stop());
-            this._mic = null;
-            this._setLabels();
-          }
-        } else if (msg.type === "candidate" && msg.candidate) {
-          try { await pc.addIceCandidate(typeof msg.candidate === "string" ? { candidate: msg.candidate, sdpMid: "0" } : msg.candidate); } catch (e) { /* late */ }
-        } else if (msg.type === "error") {
-          this._fallback(msg.message);
+    const session = await startLive(this._hass, cam, this._el.vid, {
+      mic,
+      onPlaying: () => {
+        this._el.vid.hidden = false;
+        this._el.pic.hidden = true;
+        this._el.empty.hidden = true;
+      },
+      onAnswer: (takesAudio) => {
+        if (mic && !takesAudio && this._mic === mic) {
+          this._note(this.t("talk_unavailable"));
+          mic.getTracks().forEach((t) => t.stop());
+          this._mic = null;
+          this._setLabels();
         }
-      }, { type: "camera/webrtc/offer", entity_id: cam, offer: offer.sdp });
-    } catch (e) {
-      this._fallback(e && e.message);
-    }
-  }
-
-  /** The station side accepts our audio (talk) when its answer receives audio. */
-  _answerTakesAudio(sdp) {
-    const audio = String(sdp || "").split(/\r?\nm=/).find((s) => s.startsWith("audio") || s.startsWith("m=audio"));
-    return !!audio && !/a=(sendonly|inactive)/.test(audio) && !/^audio 0 /.test(audio);
-  }
-
-  // live video did not start (no WebRTC in this HA, station busy): keep the picture, say so once
-  _fallback(reason) {
-    if (!this._pc) return;
-    this._stopLive();
-    this._note(this.t("live_failed"));
-    if (reason) console.info("ajnetweb-intercom-card: live video:", reason);
+      },
+      onFail: (reason) => {
+        if (run !== this._run) return;
+        this._pc = { failed: true };
+        this._stopLive();
+        this._note(this.t("live_failed"));
+        if (reason) console.info("ajnetweb-intercom-card: live video:", reason);
+      },
+    });
+    if (run !== this._run) { session.stop(); return; }
+    if (this._pc && this._pc.pending) this._pc = session;
   }
 
   _stopLive(restarting) {
-    clearTimeout(this._liveT);
-    if (this._unsub) { try { this._unsub(); } catch (e) { /* gone */ } this._unsub = null; }
-    if (this._pc) { try { this._pc.close(); } catch (e) { /* closed */ } this._pc = null; }
+    if (this._pc && this._pc.stop) this._pc.stop();
+    this._pc = null;
     if (this._mic) { this._mic.getTracks().forEach((t) => t.stop()); this._mic = null; }
     if (this._el) {
-      try { this._el.vid.srcObject = null; } catch (e) { /* ignore */ }
       this._el.vid.hidden = true;
       if (!restarting) {
+        this._run = (this._run || 0) + 1;
         this._el.vid.muted = true;
         this._paintPicture();
         this._setLabels();

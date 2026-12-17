@@ -344,7 +344,7 @@ def _ha_rest(method: str, path: str, body=None, timeout: int = 6, raw: bool = Fa
         return None
 
 
-CAMERAS = ha_camera.Cameras(_ha_rest, ha_ws_command, PORT)   # one HA camera per smart station (ha_camera.py)
+CAMERAS = ha_camera.Cameras(_ha_rest, ha_ws_command, PORT)   # one HA camera per door station (ha_camera.py)
 
 
 class HomeAssistantAdapter:
@@ -667,16 +667,19 @@ def go2rtc_config_text() -> str:
         for key in ("username", "credential"):
             if srv.get(key):
                 lines.append(f"      {key}: {_yaml_str(srv[key])}")
-    # smart stations: their SIP-call sources run our relay through go2rtc's exec module. go2rtc (1.9.12+) only
-    # accepts exec sources from this file, never from its API, and only for the interpreter listed here.
-    smart = smart_station_streams()
+    # every door station's stream lives in this file (0600, inside the add-on), so Home Assistant's camera of the
+    # station (ha_camera.py) finds it after every go2rtc start. Smart stations: their SIP-call sources run our relay
+    # through go2rtc's exec module - go2rtc (1.9.12+) accepts exec sources only from this file, never from its API,
+    # and only for the interpreter listed here.
+    streams = station_streams()
     lines += ["exec:", "  allow_paths:", f"    - {_yaml_str(sip_station_python())}"]
-    if smart:
+    if streams:
         lines.append("streams:")
-        for name, sources in smart.items():
+        for name, sources in streams.items():
             lines.append(f"  {name}:")
             lines += [f"    - {_yaml_str(src)}" for src in sources]
-    _go2rtc["streams"] = set(smart)
+    _go2rtc["streams"] = set(streams)
+    _go2rtc["sources"] = streams
     lines += ["log:", "  level: warn", ""]
     return "\n".join(lines)
 
@@ -702,6 +705,52 @@ def smart_station_devices() -> dict:
 def smart_station_streams() -> dict:
     """{stream name: [sources]} for every smart station."""
     return {name: SmartStationClient(dev).go2rtc_sources() for name, dev in smart_station_devices().items()}
+
+
+def stream_sources(dev: dict, client, brand: str) -> list:
+    """go2rtc sources of one door station (RTSP + talk back-channel where the brand has one)."""
+    if hasattr(client, "go2rtc_sources"):
+        return client.go2rtc_sources()
+    url = client.get_rtsp_url() if hasattr(client, "get_rtsp_url") else None
+    if not url:
+        return []
+    sources = [url]
+    if brand == "generic" and not client.can_talk():
+        sources = [url + "#backchannel=0"]
+    if brand == "hikvision":
+        # ISAPI source adds the two-way audio backchannel on Hikvision intercoms
+        u = urllib.parse.quote(dev.get("username", "admin"), safe="")
+        pw = urllib.parse.quote(dev.get("password", ""), safe="")
+        sources.append(f"isapi://{u}:{pw}@{dev.get('host')}:{int(dev.get('http_port', 80) or 80)}/")
+    return sources
+
+
+def camera_station_devices() -> dict:
+    """{go2rtc stream name: (device, client, brand)} for every connected door station with a live stream."""
+    with _state_lock:
+        infos = [(dict(i["device"]), i["client"], i["brand"]) for i in _door_clients.values()]
+    out = {name: (dev, None, "smartstation") for name, dev in smart_station_devices().items()}
+    for dev, client, brand in infos:
+        name = go2rtc_stream_name(dev)
+        if name not in out and dev.get("enabled", True):
+            out[name] = (dev, client, brand)
+    return out
+
+
+def station_streams() -> dict:
+    """{stream name: [sources]} for every door station: smart stations and connected RTSP stations."""
+    out = smart_station_streams()
+    for name, (dev, client, brand) in camera_station_devices().items():
+        if name in out or client is None:
+            continue
+        try:
+            src = stream_sources(dev, client, brand)
+        except Exception as e:  # noqa: BLE001 - one station must not stop go2rtc
+            log.debug("go2rtc sources of %s: %s", dev.get("name"), e)
+            src = []
+        if src:
+            out[name] = src
+    return out
 
 
 def go2rtc_reload() -> None:
@@ -769,8 +818,8 @@ def ensure_go2rtc_stream(base, dev: dict, client, brand: str) -> str:
     """Register (or refresh) a go2rtc stream for a door station; returns its name."""
     import urllib.request
     name = go2rtc_stream_name(dev)
-    if hasattr(client, "go2rtc_sources"):
-        # smart station: the stream lives in go2rtc's config file (exec sources are refused through the API)
+    if hasattr(client, "go2rtc_sources") or name in _go2rtc.get("streams", set()):
+        # the stream lives in go2rtc's config file (exec sources are refused through the API)
         if name not in _go2rtc.get("streams", set()):
             log.info("go2rtc: adding the live stream of %s (restarting go2rtc once)", dev.get("name") or name)
             go2rtc_reload()
@@ -782,15 +831,7 @@ def ensure_go2rtc_stream(base, dev: dict, client, brand: str) -> str:
             else:
                 raise ConnectionError("go2rtc did not come back with the station's stream")
         return name
-    else:
-        sources = [client.get_rtsp_url()]
-    if brand == "generic" and not client.can_talk():
-        sources = [sources[0] + "#backchannel=0"]
-    if brand == "hikvision":
-        # ISAPI source adds the two-way audio backchannel on Hikvision intercoms
-        u = urllib.parse.quote(dev.get("username", "admin"), safe="")
-        pw = urllib.parse.quote(dev.get("password", ""), safe="")
-        sources.append(f"isapi://{u}:{pw}@{dev.get('host')}:{int(dev.get('http_port', 80) or 80)}/")
+    sources = stream_sources(dev, client, brand)
     url, headers = base
     q = urllib.parse.urlencode([("name", name)] + [("src", src) for src in sources])
     req = urllib.request.Request(f"{url}/api/streams?{q}", method="PUT", headers=headers)
@@ -1146,15 +1187,21 @@ def station_cameras() -> list:
 
 
 def ensure_ha_cameras(delay: float = 20):
-    """One Home Assistant camera per smart station (ha_camera.py), so every user can watch it on the dashboard.
+    """One Home Assistant camera per door station (ha_camera.py), so every user can watch it on the dashboard.
     Runs in the background after start and after stations change; retries while HA or the station isn't ready."""
     if not _camera_job.acquire(blocking=False):
         return                                    # already running
     try:
         time.sleep(delay)
+        if _go2rtc.get("proc") and station_streams() != _go2rtc.get("sources"):
+            log.info("go2rtc: door stations changed - restarting it with the new list")
+            go2rtc_reload()                       # new / changed station: go2rtc reads its file again
+            time.sleep(6)
         for attempt in range(6):
             pending = False
-            for name, dev in smart_station_devices().items():
+            for name, (dev, _client, _brand) in camera_station_devices().items():
+                if dev.get("camera_entity"):
+                    continue                      # the installer already gave this station a camera of its own
                 if name not in _go2rtc.get("streams", set()):
                     go2rtc_reload()               # a station added since go2rtc started
                     time.sleep(6)
