@@ -91,6 +91,8 @@ class AjnetwebDoorbellPopup extends HTMLElement {
 
   update(hass) {
     this._hass = hass;
+    const ic = this.shadowRoot.querySelector("ajnetweb-intercom-card");
+    if (ic) ic.hass = hass;
   }
 
   close() {
@@ -149,8 +151,12 @@ class AjnetwebDoorbellPopup extends HTMLElement {
     const where = (doors[0] && doors[0].name) || a.station || this._t("door_station");
     const lang = langOf(this._hass, this._config.language);
     this.dir = lang === "ar" ? "rtl" : "ltr";
-    const live = this._liveUrl();
-    this._live = !!live;
+    // a door station with its own Home Assistant camera (Intercom add-on): live video, sound, talk and answer
+    // right in the popup through the Intercom card; its Open buttons stay the popup's own big ones
+    const cam = this._camera();
+    const intercom = !!cam && cam.startsWith("camera.ajnetweb_") && !!customElements.get("ajnetweb-intercom-card");
+    const live = intercom ? null : this._liveUrl();
+    this._live = intercom || !!live;
     const first = live || this._snapshotUrl();
     let time = "";
     try { time = new Date(this._rang).toLocaleTimeString(langOf(this._hass, this._config.language), { hour: "numeric", minute: "2-digit" }); } catch (e) { time = ""; }
@@ -193,6 +199,7 @@ class AjnetwebDoorbellPopup extends HTMLElement {
         .open.done { background: var(--_muted); color: var(--_text); box-shadow: none; }
         .dismiss { background: var(--_muted); color: var(--_text); }
         .note { padding: 0 20px 16px; font-size: 13px; color: var(--_text2); }
+        .ic { margin: 0 14px; }
       </style>
       <div class="scrim"></div>
       <div class="box" role="alertdialog" aria-modal="true" aria-label="${esc(this._t("someone_at", { door: where }))}">
@@ -201,11 +208,11 @@ class AjnetwebDoorbellPopup extends HTMLElement {
           <div><h2>${esc(this._t("someone_at", { door: where }))}</h2><div class="sub">${esc(time)}</div></div>
           <button class="x" aria-label="${esc(this._t("close"))}"><ha-icon icon="mdi:close"></ha-icon></button>
         </div>
-        <div class="pic">
+        ${intercom ? `<div class="ic"></div>` : `<div class="pic">
           <div class="none"><ha-icon icon="mdi:cctv-off"></ha-icon>${esc(this._t("no_picture"))}</div>
           ${first ? `<img class="${live ? "stream" : "snap"}" src="${esc(first)}" alt="">` : ""}
           ${live ? `<span class="live"><i></i>${esc(this._t("live"))}</span>` : ""}
-        </div>
+        </div>`}
         <div class="acts">
           ${doors.map((d, i) => `<button class="btn open" data-i="${i}"><ha-icon icon="mdi:door-open"></ha-icon><span>${esc(this._t("open_door", { door: d.name }))}</span></button>`).join("")}
           <button class="btn dismiss"><ha-icon icon="mdi:bell-off-outline"></ha-icon>${esc(this._t("dismiss"))}</button>
@@ -213,6 +220,13 @@ class AjnetwebDoorbellPopup extends HTMLElement {
         ${doors.length || only ? "" : `<div class="note">${esc(this._t("doorbell_no_open"))}</div>`}
       </div>`;
     const sr = this.shadowRoot;
+    if (intercom) {
+      const ic = document.createElement("ajnetweb-intercom-card");
+      ic.setConfig({ entity: this._config.entity || "sensor.ajnetweb_doorbell", camera: cam, doors: [],
+                     ...(this._config.language ? { language: this._config.language } : {}) });
+      ic.hass = this._hass;
+      sr.querySelector(".ic").appendChild(ic);
+    }
     // a stream that can't play (camera asleep, proxy error) becomes a refreshing snapshot
     // the picture fades in once it loads; a stream that can't play (camera asleep, proxy error) becomes a
     // snapshot refreshed every second, and while nothing loads the "No picture" placeholder stays visible

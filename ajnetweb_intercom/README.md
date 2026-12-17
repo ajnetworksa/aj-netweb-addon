@@ -15,6 +15,8 @@ Video intercom and door station page for Home Assistant: Hikvision, Dahua, smart
 - **Any number of door stations**: each rings, streams and opens its doors on its own.
 - **📟 AJ wall panels**: ring popup, answer and talk, open doors and room-to-room calls on AJ Panel wall panels, each panel with its own Home Assistant login and the rights set in Room & Guest Pass.
 - **Last visitors**: the newest visitor photos for the dashboard and wall panels.
+- **Door station on the dashboard for everyone**: each smart station gets a Home Assistant camera
+  (`camera.ajnetweb_<station>`), shown with the AJ Netweb Intercom card: live video, talk, answer and open.
 - **Manage / Done**: set-up tabs (Passes, Scanner, Settings) only after pressing Manage – safe on wall tablets and family phones.
 - **Read card at the door**: hold a card or key fob in front of a Hikvision station's reader to put its number into a guest pass.
 - **Guest passes**: PIN, card or QR code for one door and a limited time, saved on the Hikvision door station or access terminal (DS-K1T…).

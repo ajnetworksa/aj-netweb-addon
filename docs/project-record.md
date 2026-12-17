@@ -11,13 +11,33 @@ Versions at the time of writing:
 
 | Product | Version |
 |---|---|
-| Dashboard Suite + UI kit | 3.23.1 |
+| Dashboard Suite + UI kit | 3.24.0 |
 | Prayer & Adhan | 1.4.6 |
-| Intercom & Door Station | 1.14.0 |
+| Intercom & Door Station | 1.16.0 |
 | CCTV & NVR Studio | 1.6.0 |
 | Room & Guest Pass Studio | 1.6.1 |
 | Remote Access | 1.5.5 |
 | Alexa Matter Bridge | 1.2.2 (in this repo) |
+
+---
+
+## Intercom 1.16.0 + Dashboard 3.24.0 – door station on the dashboard for every user (local)
+
+**Asked for:** use the intercom from the dashboard (live view and controls, like the add-on page), not only as admin.
+
+**Done:** the Intercom add-on creates one Home Assistant camera per smart station (`camera.ajnetweb_<station>`,
+Generic Camera integration, stream = the add-on's loopback RTSP, picture = last station photo, nothing secret
+inside) and lists them in `sensor.ajnetweb_doorbell` `cameras`. New card `custom:ajnetweb-intercom-card`: live video
+through HA's own WebRTC (any user), sound, Talk, Answer / Hang up, Open (tap twice), EN/AR. The strategy adds it to
+Home → Access, Security → Door station and the doorbell popup; `camera.ajnetweb_*` stay out of the camera rows.
+
+**Decisions:** HA camera instead of opening the add-on page to non-admins (the page is the installer's tool);
+thumbnails come from the station's photo so open dashboards never keep the station in a call; a camera deleted by
+the user is not recreated.
+
+**Open:** Talk through HA's WebRTC depends on HA's go2rtc taking the browser's audio to our RTSP back-channel – to be
+tested on site (the card says so when it can't; the add-on page always can). Hikvision/Dahua stations keep using
+their own HA cameras for now.
 
 ---
 

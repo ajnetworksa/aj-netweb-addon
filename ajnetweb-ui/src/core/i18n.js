@@ -48,6 +48,11 @@ export const STRINGS = {
     appl_washer: "Washing machine", appl_dryer: "Dryer", appl_dishwasher: "Dishwasher", appl_printer: "3D printer",
     appl_run_washer: "Washing", appl_run_dryer: "Drying", appl_run_dishwasher: "Washing", appl_run_printer: "Printing",
     appl_done: "Finished", appl_idle: "Off", appl_ready_at: "ready {time}",
+    ringing: "Ringing", live_view: "Live video", stop_live: "Stop video", sound_on: "Sound on", sound_off: "Sound off",
+    talk: "Talk", talk_stop: "Stop talking", answer: "Answer", hang_up: "Hang up",
+    no_intercom_camera: "No door station camera yet. It appears after the Intercom add-on has set it up.",
+    mic_denied: "The microphone is not allowed on this screen.", talk_unavailable: "Talking is not available on this door station yet.",
+    live_failed: "Live video did not start. Showing the last picture.",
     new_devices_hint: "These show under **General**. Give each one a room (Settings → Devices → the device → ✏️ Area) and it moves to that room on every screen by itself.",
   },
   ar: {
@@ -99,6 +104,11 @@ export const STRINGS = {
     appl_washer: "غسالة الملابس", appl_dryer: "مجفف الملابس", appl_dishwasher: "غسالة الصحون", appl_printer: "طابعة ثلاثية الأبعاد",
     appl_run_washer: "يغسل", appl_run_dryer: "يجفف", appl_run_dishwasher: "يغسل", appl_run_printer: "يطبع",
     appl_done: "انتهى", appl_idle: "متوقف", appl_ready_at: "جاهز {time}",
+    ringing: "يرن", live_view: "فيديو مباشر", stop_live: "إيقاف الفيديو", sound_on: "تشغيل الصوت", sound_off: "كتم الصوت",
+    talk: "تحدّث", talk_stop: "إيقاف التحدث", answer: "رد", hang_up: "إنهاء المكالمة",
+    no_intercom_camera: "لا توجد كاميرا لمحطة الباب بعد. ستظهر بعد أن تجهّزها إضافة الإنتركم.",
+    mic_denied: "الميكروفون غير مسموح على هذه الشاشة.", talk_unavailable: "التحدث غير متاح في محطة الباب هذه حالياً.",
+    live_failed: "لم يبدأ الفيديو المباشر. تُعرض آخر صورة.",
     new_devices_hint: "تظهر هذه الأجهزة ضمن **عام**. حدّد غرفة لكل جهاز (الإعدادات ← الأجهزة ← الجهاز ← ✏️ المنطقة) وسينتقل إلى تلك الغرفة في كل الشاشات تلقائياً.",
   },
 };

@@ -11,6 +11,8 @@ can show a ring, and how a tap on "Open" comes back.
   No door codes, card numbers or PINs ever go into it.
 - attribute call / call_buttons (C13, door_call.py): state of the current door call and the helpers that
   answer / end it.
+- attribute cameras (C13): [{station, name, camera}] - the Home Assistant camera of each door station that has one
+  (ha_camera.py), for the AJ Netweb Intercom card. Entity ids only, never addresses or logins.
 """
 from datetime import datetime, timezone
 
@@ -54,7 +56,7 @@ def clean_visitors(raw) -> list:
 
 def sensor_payload(cfg: dict, ringing: bool, snapshot: str = None, camera: str = None,
                    station: str = None, now: datetime = None, last_visitors: list = None,
-                   call: dict = None) -> dict:
+                   call: dict = None, cameras: list = None) -> dict:
     """Body for POST /api/states/sensor.ajnetweb_doorbell."""
     now = now or datetime.now(timezone.utc)
     attrs = {
@@ -66,6 +68,10 @@ def sensor_payload(cfg: dict, ringing: bool, snapshot: str = None, camera: str =
         "last_visitors": list(last_visitors or [])[:LAST_VISITORS_MAX],
         "call": call or {"state": "idle", "station": None, "since": None, "by": None},
         "call_buttons": {"answer": "input_button.ajnetweb_call_answer", "hangup": "input_button.ajnetweb_call_hangup"},
+        # live camera of each door station in Home Assistant (ha_camera.py): the AJ Netweb Intercom card reads it
+        "cameras": [{"station": str(c["station"])[:80], "name": str(c.get("name") or c["station"])[:80],
+                     "camera": c["camera"]} for c in (cameras or [])
+                    if isinstance(c, dict) and c.get("station") and str(c.get("camera", "")).startswith("camera.")],
     }
     if ringing:
         attrs["rang_at"] = now.isoformat()

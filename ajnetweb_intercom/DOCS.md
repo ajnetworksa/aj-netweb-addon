@@ -96,6 +96,29 @@ rest_command:
 - The camera shown is the add-on option `doorbell_camera_entity`, else the first door-like camera.
 - Who sees the popup: Dashboard Studio → Design → Kiosk & menu → *Doorbell popup*.
 
+### 2b. Door station on the dashboard for every user (AJ Netweb Intercom card)
+The add-on page is for administrators only. So that everyone (phones, wall panels) can watch and answer:
+- For every **smart station** the add-on creates a normal Home Assistant camera, **`camera.ajnetweb_<station>`**,
+  with Home Assistant's own *Generic Camera* integration (Settings → Devices & services → Generic Camera, entry
+  *AJ Netweb · <station>*). Its video is the add-on's local stream (`rtsp://127.0.0.1:18554/…`, only reachable on the
+  Home Assistant machine) and its picture is the station's last photo. No address, login or password goes into it.
+  Home Assistant opens the stream once while creating it (one short call to the station).
+- The call to the station runs only while someone watches; picture thumbnails never start a call.
+- `sensor.ajnetweb_doorbell` attribute `cameras` lists them: `[{station, name, camera}]`. On a ring, the camera of the
+  station that rang is the popup's camera.
+- The AJ Netweb dashboard shows them with the **AJ Netweb Intercom card** (Home → *Access*, Security → *Door
+  station*, and inside the doorbell popup): live video, sound, **Talk**, **Answer / Hang up** and **Open** (tap twice).
+  In your own dashboards: `type: custom:ajnetweb-intercom-card` (see the cards reference of the Dashboard Suite).
+- Delete the camera in Home Assistant and the add-on will not create it again.
+- Talk from the card goes through Home Assistant's WebRTC; when the station side does not take audio that way, the
+  card says *Talking is not available on this door station yet* and keeps the video. Talking always works on the
+  add-on page.
+
+| Log message | What to do |
+|---|---|
+| *live camera for the dashboard not created yet: … (stream_io_error / timeout)* | the station did not answer the test call: check it is online and its SIP number (Settings → the station); the add-on tries again by itself |
+| *Camera of door station … was removed in Home Assistant - not creating it again* | nothing to do. To get it back, remove the station in the add-on and add it again |
+
 ### 3. Last visitors (wall panels)
 `sensor.ajnetweb_doorbell` carries `last_visitors`: the last 10 rings, newest first, each `{at, station, snapshot}`.
 Every Home Assistant user can read it, so AJ wall panels show who rang without an admin login. No door codes or PINs

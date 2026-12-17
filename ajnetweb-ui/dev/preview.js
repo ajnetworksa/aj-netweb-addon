@@ -67,6 +67,18 @@ Object.values(data.states).filter((st) => st.entity_id.startsWith("media_player.
 if (q("ring", "")) data.states["sensor.ajnetweb_doorbell"] = { entity_id: "sensor.ajnetweb_doorbell", state: "ringing", last_changed: new Date().toISOString(),
   attributes: { friendly_name: "Doorbell", rang_at: new Date().toISOString(), show_seconds: 60, camera: Object.keys(data.states).find((k) => k.startsWith("camera.")),
     doors: [{ door: 1, name: "Main Gate", button: "input_button.ajnetweb_open_door_1" }, { door: 2, name: "Pedestrian Door", button: "input_button.ajnetweb_open_door_2" }] } };
+// ?intercom=1 : the Intercom add-on made a camera for its door station (AJ Netweb Intercom card); with ?ring=1 it rings
+if (q("intercom", "")) {
+  data.states["camera.ajnetweb_door_1"] = { ...data.states["camera.doorbell"], entity_id: "camera.ajnetweb_door_1",
+    attributes: { ...data.states["camera.doorbell"].attributes, friendly_name: "Front Gate" } };
+  const bell = data.states["sensor.ajnetweb_doorbell"] || { entity_id: "sensor.ajnetweb_doorbell", state: "idle", last_changed: new Date().toISOString(),
+    attributes: { friendly_name: "Doorbell", show_seconds: 60,
+      doors: [{ door: 1, name: "Main Gate", button: "input_button.ajnetweb_open_door_1" }, { door: 2, name: "Pedestrian Door", button: "input_button.ajnetweb_open_door_2" }] } };
+  bell.attributes = { ...bell.attributes, ...(bell.state === "ringing" ? { camera: "camera.ajnetweb_door_1" } : {}), cameras: [{ station: "door_1", name: "Front Gate", camera: "camera.ajnetweb_door_1" }],
+    call: { state: "idle" }, call_buttons: { answer: "input_button.ajnetweb_call_answer", hangup: "input_button.ajnetweb_call_hangup" } };
+  data.states["sensor.ajnetweb_doorbell"] = bell;
+  ["answer", "hangup"].forEach((a) => (data.states[`input_button.ajnetweb_call_${a}`] = { entity_id: `input_button.ajnetweb_call_${a}`, state: "unknown", attributes: {} }));
+}
 ["1", "2"].forEach((n) => (data.states[`input_button.ajnetweb_open_door_${n}`] = { entity_id: `input_button.ajnetweb_open_door_${n}`, state: "unknown", attributes: { friendly_name: `Open door ${n}` } }));
 
 const lang = q("lang", "en");
@@ -79,8 +91,12 @@ const hass = {
   // Music Assistant add-on in the sidebar (?ma=0 hides it); its app is faked by dev/fake-ma.html
   panels: q("ma", "1") === "0" ? {} : { d5369777_music_assistant: { component_name: "app", url_path: "d5369777_music_assistant",
     title: "Music Assistant", config: { addon: "d5369777_music_assistant" } } },
+  // HA camera WebRTC: the preview has no video, so the Intercom card shows its "did not start" note
+  connection: { subscribeMessage: async (cb) => { setTimeout(() => cb({ type: "error", message: "preview has no video" }), 300); return () => {}; } },
   callWS: async (msg) => {
     if (msg.type === "frontend/get_user_data") return { value: userData };
+    if (msg.type === "camera/webrtc/get_client_config") return { configuration: { iceServers: [] } };
+    if (msg.type === "camera/webrtc/candidate") return null;
     if (msg.type === "auth/current_user") return { ...userObj };
     if (msg.type === "frontend/get_themes") return { themes: registry, default_theme: "default", default_dark_theme: null };
     if (msg.type === "history/history_during_period") return Object.fromEntries(msg.entity_ids.map((id, i) =>

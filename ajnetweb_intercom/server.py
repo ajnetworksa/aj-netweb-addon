@@ -39,6 +39,7 @@ import ajn_license
 import ajn_tls
 import door_call
 import doorbell
+import ha_camera
 import panel_api
 
 LICENSE = ajn_license.License("intercom", "AJ Netweb Intercom & Door Station")
@@ -341,6 +342,9 @@ def _ha_rest(method: str, path: str, body=None, timeout: int = 6, raw: bool = Fa
     except Exception as e:
         log.debug("HA %s %s failed: %s", method, path, e)
         return None
+
+
+CAMERAS = ha_camera.Cameras(_ha_rest, ha_ws_command, PORT)   # one HA camera per smart station (ha_camera.py)
 
 
 class HomeAssistantAdapter:
@@ -686,16 +690,18 @@ def go2rtc_stream_name(dev: dict) -> str:
     return "ajn_" + "".join(ch if ch.isalnum() else "_" for ch in (dev.get("id") or "door"))
 
 
-def smart_station_streams() -> dict:
-    """{stream name: [sources]} for every smart station (configured as one, or detected as one)."""
-    out = {}
+def smart_station_devices() -> dict:
+    """{go2rtc stream name: device} for every smart station (configured as one, or detected as one)."""
     with _state_lock:
         detected = {sid for sid, i in _door_clients.items() if i.get("brand") == "smartstation"}
         devices = [dict(d) for d in _door_stations_list]
-    for dev in devices:
-        if dev.get("brand") in ("smartstation", "tuya") or dev.get("id") in detected:
-            out[go2rtc_stream_name(dev)] = SmartStationClient(dev).go2rtc_sources()
-    return out
+    return {go2rtc_stream_name(d): d for d in devices
+            if d.get("enabled", True) and (d.get("brand") in ("smartstation", "tuya") or d.get("id") in detected)}
+
+
+def smart_station_streams() -> dict:
+    """{stream name: [sources]} for every smart station."""
+    return {name: SmartStationClient(dev).go2rtc_sources() for name, dev in smart_station_devices().items()}
 
 
 def go2rtc_reload() -> None:
@@ -978,6 +984,7 @@ def init_all_intercom_devices(data: dict = None):
     log.info("Initialized %d door stations and %d indoor stations.", len(new_clients), len(indoors))
 
     start_event_listener()
+    threading.Thread(target=ensure_ha_cameras, daemon=True, name="ha-cameras").start()
 
 
 def resolve_door_station(station_id_raw: str = None):
@@ -1112,7 +1119,7 @@ def publish_doorbell(ringing: bool, snapshot: str = None, camera: str = None, st
     if not sup_token:
         return
     body = doorbell.sensor_payload(dict(_config_cache), ringing, snapshot, camera, station,
-                                   last_visitors=list(_last_visitors),
+                                   last_visitors=list(_last_visitors), cameras=station_cameras(),
                                    call={k: _door_call.get(k) for k in ("state", "station", "since", "by")})
     try:
         import urllib.request
@@ -1126,6 +1133,48 @@ def publish_doorbell(ringing: bool, snapshot: str = None, camera: str = None, st
 
 
 _ring_seq = 0
+_camera_job = threading.Lock()
+
+
+def station_cameras() -> list:
+    """[{station, name, camera}] for the dashboard (sensor attribute `cameras`, C13): the HA camera of each station."""
+    known = CAMERAS.known()
+    with _state_lock:
+        devices = [dict(d) for d in _door_stations_list]
+    return [{"station": d["id"], "name": d.get("name") or d["id"], "camera": known[d["id"]]}
+            for d in devices if d.get("id") in known]
+
+
+def ensure_ha_cameras(delay: float = 20):
+    """One Home Assistant camera per smart station (ha_camera.py), so every user can watch it on the dashboard.
+    Runs in the background after start and after stations change; retries while HA or the station isn't ready."""
+    if not _camera_job.acquire(blocking=False):
+        return                                    # already running
+    try:
+        time.sleep(delay)
+        for attempt in range(6):
+            pending = False
+            for name, dev in smart_station_devices().items():
+                if name not in _go2rtc.get("streams", set()):
+                    go2rtc_reload()               # a station added since go2rtc started
+                    time.sleep(6)
+                if not go2rtc_base():
+                    pending = True
+                    continue
+                try:
+                    if CAMERAS.ensure(dev, name) is None and dev.get("id") not in CAMERAS.load():
+                        pending = True            # HA not reachable yet
+                except ha_camera.CameraSetupError as e:
+                    log.warning("Door station %s: live camera for the dashboard not created yet: %s",
+                                dev.get("name") or dev.get("id"), e)
+                    pending = True
+            if time.time() - _last_ring_time > doorbell.RING_SHOW_SEC:
+                publish_doorbell(False)           # the dashboard learns the cameras
+            if not pending:
+                return
+            time.sleep(60 * (attempt + 1))
+    finally:
+        _camera_job.release()
 
 
 def set_door_call(call: dict, station_id: str = None):
@@ -1600,7 +1649,8 @@ def on_door_event(event_info: dict):
         notify_homeassistant_event("ajnetweb_doorbell_ring", event_info)
         # dashboard popup on wall panels and phones (sensor.ajnetweb_doorbell), closes by itself
         _ring_seq += 1
-        cams = doorbell_camera_candidates()
+        own = CAMERAS.known().get(event_info.get("station_id") or "")
+        cams = ([own] if own else []) + doorbell_camera_candidates()
         remember_visitor(snapshot_filename, event_info.get("station"))
         if snapshot_filename:
             event_info["snapshot"] = f"/local/ajnetweb_intercom/{snapshot_filename}"
@@ -2121,7 +2171,7 @@ class IntercomRequestHandler(SimpleHTTPRequestHandler):
             client, brand, dev = resolve_door_station(st_id)
             if client:
                 try:
-                    img = client.get_snapshot()
+                    img = cached_door_snapshot(st_id)
                     if img:
                         self._send_image(img, "image/jpeg")
                         return

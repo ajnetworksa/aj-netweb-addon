@@ -1,5 +1,16 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.16.0 - Door station on the dashboard for every user
+- **New:** every smart station gets a normal Home Assistant camera, `camera.ajnetweb_<station>` (Generic Camera
+  integration, entry *AJ Netweb · <station>*), so every user can watch it on the dashboard, not only administrators on
+  the add-on page. Video = the add-on's local stream (127.0.0.1 only), picture = the station's last photo; no address,
+  login or password goes into Home Assistant. The call runs only while someone watches. Deleted cameras are not
+  created again.
+- `sensor.ajnetweb_doorbell` has a new attribute `cameras` = `[{station, name, camera}]` (INTEGRATION.md C13); on a
+  ring the camera of the station that rang is the popup's camera.
+- Station pictures for Home Assistant are cached for a second, so open dashboards don't hammer the station.
+- Needs AJ Netweb Dashboard Suite 3.24.0 for the new Intercom card.
+
 ## 1.15.4 - Door open no longer rings again; notifications open the dashboard
 - **Fix:** opening the door (from the add-on, the dashboard or the phone notification) started a new ring on smart
   stations. The station writes every call as a "Talk" record, also the short call the add-on makes to send the door

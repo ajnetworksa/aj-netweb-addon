@@ -430,6 +430,30 @@ it closes when the sensor goes back to `idle`. The generated dashboard adds it t
 people allowed by the kiosk rule `doorbell` (default everyone). A user whose Room Access *Panel features* say
 `door_station: false` gets no popup; `open_doors: [1]` limits the Open buttons (the strategy sets `doors`).
 
+### `custom:ajnetweb-intercom-card` — door station: live video, talk, answer, open
+
+```yaml
+type: custom:ajnetweb-intercom-card
+entity: sensor.ajnetweb_doorbell   # default (Intercom add-on 1.16.0+)
+camera: camera.ajnetweb_door_1     # optional: default the first station camera the add-on lists
+name: Front Gate                   # optional
+doors: [1]                         # optional: only these doors get an Open button ([] = none)
+auto_live: true                    # start the video when someone rings (default true)
+talk: true                         # Talk button (default true)
+ratio: "16 / 9"                    # picture shape; max_height: 420 limits the height in px
+```
+The station's last picture until someone presses ▶; then live video through Home Assistant's own WebRTC
+(`camera/webrtc/offer`, any logged-in user). Buttons: live / stop, sound, **Talk** (microphone; the phone app or an
+https address), **Answer** and **Hang up** while it rings (the add-on's call helpers) and **Open <door>** (tap twice,
+`input_button.ajnetweb_open_door_N`). If live video does not start it keeps the picture and says so; if the station
+does not take audio it says that talking is not available and keeps the video. The browser never gets a station
+address, login or stream URL.
+
+The generated dashboard adds it to Home → *Access* (wide, height-limited picture), to Security → *Door station*, and
+puts it inside the doorbell popup when the ringing station has an AJ Netweb camera. Room Access `door_station: false`
+hides it; `open_doors` limits its Open buttons. `camera.ajnetweb_*` cameras are left out of the camera rows, so a wall
+panel never keeps a station in a call all day.
+
 ### `custom:ajnetweb-nav-card` — floating navigation bar
 
 ```yaml

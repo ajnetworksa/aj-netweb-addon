@@ -23,6 +23,7 @@ import { AjnetwebNotificationsCard } from "./cards/notifications.js";
 import { AjnetwebWaterCard } from "./cards/water.js";
 import { AjnetwebPersonCard } from "./cards/person.js";
 import { AjnetwebApplianceCard } from "./cards/appliance.js";
+import { AjnetwebIntercomCard } from "./cards/intercom.js";
 import { AjnetwebRoomCard, AjnetwebQuickScenes } from "./cards/legacy.js";
 import { generateDashboard, shouldRegenerate } from "./strategy/dashboard.js";
 import { AjnetwebStrategyEditor } from "./strategy/editor.js";
@@ -47,6 +48,7 @@ const CARDS = [
   ["ajnetweb-calendar-card", AjnetwebCalendarCard, "AJ Netweb Agenda", "Next events from your calendars, by day."],
   ["ajnetweb-energy-card", AjnetwebEnergyCard, "AJ Netweb Energy", "Electricity used today, last 7 days, solar, cost and power now."],
   ["ajnetweb-modes-card", AjnetwebModesCard, "AJ Netweb House modes", "Home / Away / Night / Guests in one row; each mode runs its own actions."],
+  ["ajnetweb-intercom-card", AjnetwebIntercomCard, "AJ Netweb Intercom", "Door station: live video, sound, talk, answer / hang up and Open door, for every user."],
   ["ajnetweb-doorbell-card", AjnetwebDoorbellCard, "AJ Netweb Doorbell popup", "Invisible: shows a full-screen camera + Open door popup when the doorbell rings."],
   ["ajnetweb-notifications-card", AjnetwebNotificationsCard, "AJ Netweb Notifications", "What happened at home: doorbell, alarm, leaks, smoke, gates and doors, by day."],
   ["ajnetweb-water-card", AjnetwebWaterCard, "AJ Netweb Water", "Water tank levels, the booster pump and garden watering zones."],

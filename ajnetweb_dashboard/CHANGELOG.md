@@ -1,5 +1,14 @@
 # Changelog - AJ Netweb Dashboard Suite
 
+## 3.24.0 - AJ Netweb Intercom card
+- **New card `custom:ajnetweb-intercom-card`:** door station with live video (Home Assistant's own WebRTC), sound,
+  Talk, Answer / Hang up and Open door (tap twice), for every user, in English and Arabic. Falls back to the last
+  picture when live video does not start.
+- The generated dashboard shows it in Home → *Access*, Security → *Door station*, and inside the doorbell popup when the
+  ringing station has an AJ Netweb camera (Intercom add-on 1.16.0+). Room Access `door_station` / `open_doors` apply.
+- `camera.ajnetweb_*` cameras are left out of the camera rows: a live wall-panel tile would keep the door station in a
+  call all day.
+
 ## 3.23.1 - Security headers
 - Every page and answer now carries a Content-Security-Policy (scripts only from the add-on itself, no inline code,
   page only inside Home Assistant), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.

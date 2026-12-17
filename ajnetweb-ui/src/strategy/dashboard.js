@@ -106,7 +106,10 @@ export async function generateDashboard(config, rawHass) {
   const scope = roomAccess(cfg, hass);
   // what this user may see beyond rooms (cameras, door station, doors, bell) - {} = everything as before
   const feats = userFeatures(cfg, hass);
-  const exclude = [...(cfg.exclude_entities || []), ...doorHelpersBlocked(hass, feats)];
+  // door-station cameras of the Intercom add-on are shown by the Intercom card only: a live camera tile would keep
+  // the station in a call all day (busy for visitors)
+  const intercomCams = Object.keys(hass.states).filter((id) => /^camera\.ajnetweb_/.test(id));
+  const exclude = [...(cfg.exclude_entities || []), ...doorHelpersBlocked(hass, feats), ...intercomCams];
   const hiddenAreas = [...(cfg.hidden_areas || []),
     ...(scope ? Object.keys(hass.areas || {}).filter((a) => !scope.areas.includes(a)) : [])];
   const model = buildModel(hass, { exclude_entities: exclude, hidden_areas: hiddenAreas, language: cfg.language,
@@ -154,6 +157,16 @@ export async function generateDashboard(config, rawHass) {
   const camOk = camAllowed ? new Set(camAllowed.map((e) => e.entity_id)) : null;
   const roomPath = (r) => path(`room-${slug(r.id)}`);
   const withLang = (c) => (cfg.language ? Object.assign(c, { language: cfg.language }) : c);
+  // AJ Netweb Intercom card for each door-station camera (sensor.ajnetweb_doorbell `cameras`, C13), max 2
+  const intercoms = (columns, ratio, maxHeight) => {
+    const bell = hass.states["sensor.ajnetweb_doorbell"];
+    if (!bell || feats.door_station === false) return [];
+    const listed = (Array.isArray(bell.attributes.cameras) ? bell.attributes.cameras : []).filter((c) => c && hass.states[c.camera]);
+    const cams = [...listed, ...intercomCams.filter((id) => !listed.some((c) => c.camera === id)).map((id) => ({ camera: id }))];
+    return cams.slice(0, 2).map((c) => withLang({ type: "custom:ajnetweb-intercom-card", camera: c.camera,
+      ...(c.name ? { name: c.name } : {}), ...(Array.isArray(feats.open_doors) ? { doors: feats.open_doors } : {}),
+      ...(ratio ? { ratio } : {}), ...(maxHeight ? { max_height: maxHeight } : {}), grid_options: { columns: cams.length > 1 ? columns : "full" } }));
+  };
 
   // personal appearance (per HA user): theme and wallpaper are part of the generated views
   const personal = cfg.personal !== false;
@@ -451,8 +464,9 @@ export async function generateDashboard(config, rawHass) {
     if (acts) sceneCards.push(...(scenes.length ? [] : [heading(t("quick_actions"), "mdi:gesture-tap-button")]), acts);
     built.scenes = sceneCards.length ? band(sceneCards) : null;
     const access = all("access");
-    built.access = access.length ? band([heading(t("access"), "mdi:shield-key", path("security")),
-      ...access.slice(0, 8).map((e) => device(e, { name: e.full_name }))]) : null;
+    const doorCards = intercoms(24, "21 / 9", 420);
+    built.access = access.length || doorCards.length ? band([heading(t("access"), "mdi:shield-key", path("security")),
+      ...doorCards, ...access.slice(0, 8).map((e) => device(e, { name: e.full_name }))]) : null;
     const favIds = cfg.favorites || [];
     const pool = new Map(rooms.flatMap((r) => Object.values(r).filter(Array.isArray).flat()).filter((e) => e && e.entity_id).map((e) => [e.entity_id, e]));
     const favs = favIds.map((id) => pool.get(id)).filter(Boolean);   // in the order chosen in the Studio
@@ -525,8 +539,10 @@ export async function generateDashboard(config, rawHass) {
       [section([actions([acOff()]), tempRooms.length > 1 ? tempGraph(tempRooms, { title: t("temperature") }) : null].filter(Boolean), 4),
        ...perRoom(["climates", "fans"]), ...sensorRooms].filter((s) => s.cards.length)));
   }
-  if (on("security") && ["access", "alarms", "openings", "motion", "safety"].some((g) => all(g).length)) {
+  if (on("security") && (intercoms(24).length || ["access", "alarms", "openings", "motion", "safety"].some((g) => all(g).length))) {
     const sec = [];
+    const doorCards = intercoms(24);
+    if (doorCards.length) sec.push(section([heading(t("door_station"), "mdi:doorbell-video"), ...doorCards], 4));
     all("alarms").forEach((e) => {
       const sf = (hass.states[e.entity_id].attributes.supported_features) || 0;
       sec.push(section([heading(t("alarm"), "mdi:shield-home"), {
