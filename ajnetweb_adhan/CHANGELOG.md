@@ -1,5 +1,13 @@
 # Changelog - AJ Netweb Prayer & Adhan
 
+## 1.4.7 - Stop works with Music Assistant speakers
+- **Fix:** on Music Assistant speakers the adhan played but could not be stopped. Music Assistant's
+  `play_announcement` answers only when the announcement is over; the add-on gave up after 20 s, the playback thread
+  died with a `ReadTimeout`, and Stop no longer reached the speaker. The announcement now runs in its own thread (with a
+  timeout longer than the file) and **Stop** sends `media_stop` to every speaker at once.
+- A timeout or lost connection to Home Assistant is now handled like any other Home Assistant error (logged once,
+  playback goes on) instead of a crash with a long traceback.
+
 ## 1.4.6 - Security headers
 - Every page and answer now carries a Content-Security-Policy (scripts only from the add-on itself, no inline code,
   page only inside Home Assistant), `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.

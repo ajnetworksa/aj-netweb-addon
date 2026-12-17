@@ -26,8 +26,13 @@ def _headers():
 
 def rest(method: str, path: str, body: Any = None, timeout: int = 15) -> Any:
     """Call the Supervisor (path like /core/api/states or /network/info)."""
-    r = requests.request(method, f"{SUP}{path}", headers=_headers(),
-                         data=json.dumps(body) if body is not None else None, timeout=timeout)
+    try:
+        r = requests.request(method, f"{SUP}{path}", headers=_headers(),
+                             data=json.dumps(body) if body is not None else None, timeout=timeout)
+    except requests.RequestException as e:
+        # timeouts / connection errors are Home Assistant errors too: callers handle HAError, a raw
+        # requests exception used to kill the playback thread (adhan could then not be stopped)
+        raise HAError(f"{method} {path} -> {type(e).__name__}: {e}") from e
     if r.status_code >= 400:
         raise HAError(f"{method} {path} -> HTTP {r.status_code}: {r.text[:200]}")
     if not r.content:

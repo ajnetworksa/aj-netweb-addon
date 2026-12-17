@@ -189,3 +189,43 @@ def test_stale_media_shown_by_ha_does_not_save_a_looping_panel(player, monkeypat
     monkeypatch.setattr(player.ha, "call_service", lambda d, s, data, timeout=20: calls.append(s))
     player.play(URL, "/x/adhan.mp3", ["media_player.judian"], 0.5, [])
     assert calls[-1] == "media_stop"
+
+
+def test_music_assistant_announcement_does_not_block_and_stop_works(player, monkeypatch):
+    """MA's play_announcement answers only when the adhan is over: it must not block playback (it used to time out
+    after 20 s and kill the thread), and Stop must reach the speaker at once."""
+    import threading
+    import time
+    monkeypatch.setattr(player, "duration_of", lambda path, default=180.0: 30.0)
+    states = {"media_player.ma": {"state": "idle", "attributes": {"mass_player_type": "player", "supported_features": 0}}}
+    calls, release = [], threading.Event()
+
+    def call_service(domain, service, data, timeout=20):
+        calls.append((service, timeout))
+        if service == "play_announcement":
+            release.wait(5)                                   # blocks like MA until the announcement ends
+            raise player.ha.HAError("timed out")
+    monkeypatch.setattr(player.ha, "states", lambda: states)
+    monkeypatch.setattr(player.ha, "call_service", call_service)
+    out = {}
+    t = threading.Thread(target=lambda: out.update(res=player.play(URL, "/x/a.mp3", ["media_player.ma"], 0.5, [])))
+    t.start()
+    time.sleep(0.3)
+    assert ("play_announcement", 120) in calls                # timeout longer than the file
+    player.stop()
+    t.join(3)
+    assert not t.is_alive() and out["res"] == {"media_player.ma": "music_assistant"}
+    time.sleep(0.2)
+    assert ("media_stop", 20) in calls
+    release.set()
+
+
+def test_ha_timeouts_are_ha_errors(load_addon_module, monkeypatch):
+    ha = load_addon_module("ajnetweb_adhan", "ha")
+    import requests
+
+    def boom(*a, **k):
+        raise requests.ReadTimeout("Read timed out")
+    monkeypatch.setattr(ha.requests, "request", boom)
+    with pytest.raises(ha.HAError, match="ReadTimeout"):
+        ha.call_service("media_player", "media_stop", {})

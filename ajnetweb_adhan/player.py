@@ -42,6 +42,7 @@ WATCH_AFTER = 180.0   # after the stop, plain players are watched this long for 
 _lock = threading.Lock()
 _stop = threading.Event()
 _gen = 0              # playback generation: a new play() ends the watch of the previous one
+_current: Dict[str, str] = {}   # entity -> method of what is playing now (Stop acts on these at once)
 
 
 def duration_of(path: str, default: float = 180.0) -> float:
@@ -73,7 +74,30 @@ def speakers(all_states: dict) -> List[dict]:
 
 
 def stop():
+    """Stop now: the speakers get media_stop right away (not only when the playback loop wakes up)."""
     _stop.set()
+    for eid, method in list(_current.items()):
+        if method in ("announce", "play_media", "music_assistant"):
+            threading.Thread(target=_stop_one, args=(eid,), daemon=True).start()
+
+
+def _stop_one(eid: str) -> None:
+    try:
+        ha.call_service("media_player", "media_stop", {"entity_id": eid})
+    except ha.HAError as e:
+        log.warning("stop %s: %s", eid, e)
+
+
+def _announce_ma(eid: str, url: str, volume: float, length: float) -> None:
+    """Music Assistant's play_announcement answers only when the announcement is over (minutes for an adhan), so
+    it runs in its own thread with a timeout longer than the file."""
+    try:
+        ha.call_service("music_assistant", "play_announcement", {
+            "entity_id": eid, "url": url, "use_pre_announce": False,
+            "announce_volume": int(round(volume * 100))}, timeout=int(length) + 90)
+    except ha.HAError as e:
+        if not _stop.is_set():
+            log.warning("Music Assistant announcement on %s: %s", eid, e)
 
 
 def play(url: str, path: str, targets: List[str], volume: float, pause: List[str],
@@ -108,10 +132,10 @@ def play(url: str, path: str, targets: List[str], volume: float, pause: List[str
             sf = a.get("supported_features") or 0
             try:
                 if "mass_player_type" in a:
-                    ha.call_service("music_assistant", "play_announcement", {
-                        "entity_id": eid, "url": url, "use_pre_announce": False,
-                        "announce_volume": int(round(volume * 100))})
+                    threading.Thread(target=_announce_ma, args=(eid, url, volume, length), daemon=True,
+                                     name=f"adhan-ma-{eid}").start()
                     results[eid] = "music_assistant"
+                    _current[eid] = "music_assistant"
                     continue
                 if sf & FEATURE_VOLUME_SET and a.get("volume_level") is not None:
                     restore_volume[eid] = a["volume_level"]
@@ -130,21 +154,16 @@ def play(url: str, path: str, targets: List[str], volume: float, pause: List[str
                         log.warning("repeat off %s: %s", eid, e)
                 ha.call_service("media_player", "play_media", data)
                 results[eid] = "announce" if sf & FEATURE_ANNOUNCE else "play_media"
+                _current[eid] = results[eid]
             except ha.HAError as e:
                 results[eid] = f"error: {e}"
                 log.error("adhan on %s failed: %s", eid, e)
 
-        # wait for the adhan to finish (or a stop request), then restore
+        # wait for the adhan to finish (or a stop request: stop() has already sent media_stop), then restore
         started = time.time()
         _stop.wait(length + 1.5)
-        if _stop.is_set():
-            for eid, method in results.items():
-                if method in ("announce", "play_media", "music_assistant"):
-                    try:
-                        ha.call_service("media_player", "media_stop", {"entity_id": eid})
-                    except ha.HAError:
-                        pass
-        else:
+        _current.clear()
+        if not _stop.is_set():
             # announce / Music Assistant end and resume by themselves; a plain player is stopped here once the
             # file is over, otherwise repeat/loop mode (many DLNA renderers default to it) starts it again
             finish_plain([e for e, m in results.items() if m == "play_media"], url, length, started)
