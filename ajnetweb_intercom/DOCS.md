@@ -58,8 +58,10 @@ The add-on features an automated, zero-maintenance notification system modeled a
 - **No Hardcoded Device Entity IDs**: Dynamically discovers every active iOS & Android mobile companion app registered in Home Assistant in real time.
 - **Rich Actionable Lock-Screen Buttons**:
   - `🔓 Unlock Main Gate`: Instantly opens relay 1 right from your lock screen.
-  - `🔓 Unlock Pedestrian Door`: Instantly opens relay 2.
-  - `📹 View Live Camera`: Deep-links directly to the Door Station video feed.
+  - `🔓 Unlock Pedestrian Door`: Instantly opens relay 2. After an unlock the notification is cleared on every phone.
+  - `📹 Live View` (and tapping the notification): opens the dashboard (option `dashboard_path`, else the AJ Netweb
+    dashboard), where the doorbell popup shows the picture and the Open buttons. The add-on page is not used: it is
+    for administrators only.
 - **Live Visitor Photo Attached**: the snapshot is copied to Home Assistant's `/local/ajnetweb_intercom/` folder under a random name (the last 20 are kept) and attached to the push notification. Note: Home Assistant serves `/local/` without a login, so anyone who is given such a link can open that picture.
 - **Critical Audio Chime**: Bypasses silent switches and Do Not Disturb on iOS and Android so you never miss a visitor.
 - **Zero YAML Automations Required**: A built-in Home Assistant WebSocket listener intercepts lock-screen action button taps (`mobile_app_notification_action`) and fires the door relay automatically.

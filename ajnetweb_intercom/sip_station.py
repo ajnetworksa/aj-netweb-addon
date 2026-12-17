@@ -394,6 +394,7 @@ class SipServer:
         self.pending = {}         # station_id -> (conn, INVITE msg) while the station rings
         self.waiters = {}         # (call_id, cseq) -> [event, response]
         self.direct = {}          # station_id -> {"conn", "contact", "addr"}: firmware without the HA service
+        self.last_call = {}       # station_id -> time our last call with it started or ended
 
 
     def station_host(self, station_id: str) -> str:
@@ -602,6 +603,8 @@ class SipServer:
         conn = pending[0] if pending else reg["conn"]
         my_ip = conn.getsockname()[0]
         call = Call(self, station_id, conn, my_ip)
+        with self.lock:
+            self.last_call[station_id] = time.time()
         call.open_rtp()
         a_port, v_port = call.audio_sock.getsockname()[1], call.video_sock.getsockname()[1]
         offer = sdp_offer(my_ip, a_port, v_port)
@@ -659,6 +662,14 @@ class SipServer:
         log.info("Live call with door station %s started", station_id)
         return call
 
+    def busy_with(self, station_id: str, quiet: float = 30.0) -> bool:
+        """True while we have a call with this station, and for `quiet` seconds after it: the station writes every
+        call (also ours: live view, talk, door open by DTMF) as a "Talk" passage record, which is not a visitor."""
+        with self.lock:
+            if any(c.station_id == station_id and not c.closed for c in self.calls.values()):
+                return True
+            return time.time() - self.last_call.get(station_id, 0) < quiet
+
     def active_call(self, station_id: str):
         with self.lock:
             return next((c for c in self.calls.values() if c.station_id == station_id and not c.closed), None)
@@ -666,6 +677,7 @@ class SipServer:
     def call_ended(self, call: Call):
         with self.lock:
             self.calls.pop(call.call_id, None)
+            self.last_call[call.station_id] = time.time()
         log.info("Live call with door station %s ended", call.station_id)
 
     def reject_ring(self, station_id: str):

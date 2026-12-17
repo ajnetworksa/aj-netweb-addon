@@ -397,3 +397,28 @@ def test_missing_password_is_said_plainly(ss):
     c = ss.SmartStationClient({"id": "d", "host": "192.0.2.9", "username": "admin", "password": ""})
     with pytest.raises(ss.SmartStationError, match="no web password"):
         c.login()
+
+
+def test_our_own_calls_do_not_ring(ss, sip, monkeypatch):
+    """The station writes every call as a "Talk" record - also ours (door open by DTMF, live view, talk). Those must
+    not ring again; a visitor's call when we have not called the station still rings."""
+    srv = sip.SipServer()
+    srv.last_call["door_1"] = time.time()                 # we just opened the door with a short call
+    c = ss.SmartStationClient({"id": "door_1", "host": "192.0.2.9", "brand": "smartstation", "password": "x"})
+    c.sip = srv
+    batches = [[], [{"time": "2026-12-17 13:57:39", "mode": "Talk", "image": ""}],
+               [{"time": "2026-12-17 13:59:00", "mode": "Talk", "image": ""}]]
+    monkeypatch.setattr(c, "records", lambda: batches[0])
+    events = []
+
+    def step(_s):
+        if len(batches) == 1:
+            raise SystemExit
+        batches.pop(0)
+        if len(batches) == 1:                             # the second record comes a minute later
+            srv.last_call["door_1"] = time.time() - 60
+    monkeypatch.setattr(ss.time, "sleep", step)
+    with pytest.raises(SystemExit):
+        c.listen_ring(events.append)
+    assert [e["event"] for e in events] == ["ring"]       # only the later, real visitor
+    assert srv.busy_with("door_1") is False

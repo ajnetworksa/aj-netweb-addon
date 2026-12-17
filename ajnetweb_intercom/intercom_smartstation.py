@@ -323,6 +323,10 @@ class SmartStationClient(GenericIntercomClient):
                     if rec.get("time") in rang:
                         continue
                     rang.add(rec.get("time"))
+                if ev["event"] == "ring" and self.sip and self.sip.busy_with(self.dev.get("id")):
+                    log.info("Smart station %s: call record from our own call (live view / talk / door open) - "
+                             "not a visitor", self.host)
+                    continue
                 if ev["event"] == "ring" and (self.dev.get("ring_entity") or
                                               (self.sip and self.sip.registered(self.dev.get("id")))):
                     continue                    # the SIP registrar / ring entity already rang

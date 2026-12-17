@@ -1,5 +1,13 @@
 # Changelog - AJ Netweb Intercom & Door Station Studio
 
+## 1.15.4 - Door open no longer rings again; notifications open the dashboard
+- **Fix:** opening the door (from the add-on, the dashboard or the phone notification) started a new ring on smart
+  stations. The station writes every call as a "Talk" record, also the short call the add-on makes to send the door
+  code, and the live view / talk calls. Talk records during our own call and for 30 s after it are no longer rings.
+- Phone notifications: tapping the notification or **Live View** opens the dashboard (doorbell popup with picture and
+  Open buttons) instead of the add-on page, which only administrators can open. The duplicate *Open Dashboard* button
+  is gone, and the notification is cleared on every phone after **Unlock**.
+
 ## 1.15.3 - Smart-station live video and talk start (go2rtc exec rule)
 - **Fix:** live video and talk never started on smart stations: go2rtc (1.9.12 and newer) refuses `exec` sources
   sent through its API, and the SIP-call stream of these stations is one. The stations' streams are now written into

@@ -1259,7 +1259,6 @@ def dispatch_dynamic_doorbell_push(door_id: int = 1, door_name: str = "Main Gate
     log.info("Dynamically discovered %d active mobile app notify services: %s", len(notifiers), notifiers)
 
     local_image_url = f"/local/ajnetweb_intercom/{snapshot_filename}" if snapshot_filename else None
-    studio_url = panel_path()
     dash_url = dashboard_path()
     door1 = _config_cache.get("door_1_name", "Main Gate")
     door2 = _config_cache.get("door_2_name", "Pedestrian Door")
@@ -1275,8 +1274,10 @@ def dispatch_dynamic_doorbell_push(door_id: int = 1, door_name: str = "Main Gate
                 "content-type": "jpeg",
                 "hide-thumbnail": False,
             },
-            "clickAction": studio_url,
-            "url": studio_url,
+            # phones open the dashboard: its doorbell popup has the picture and the Open buttons, and it works for
+            # every user (the add-on page is for administrators only)
+            "clickAction": dash_url,
+            "url": dash_url,
             "ttl": 0,
             "priority": "high",
             "importance": "high",
@@ -1310,12 +1311,7 @@ def dispatch_dynamic_doorbell_push(door_id: int = 1, door_name: str = "Main Gate
                 },
                 {
                     "action": "URI",
-                    "title": "📹 Answer / Live View",
-                    "uri": studio_url,
-                },
-                {
-                    "action": "URI",
-                    "title": "📱 Open Dashboard",
+                    "title": "📹 Live View",
                     "uri": dash_url,
                 },
             ],
@@ -1359,10 +1355,26 @@ def handle_mobile_notification_action(action: str, ev_data: dict):
     device_name = ev_data.get("device_id") or ev_data.get("source_device_id") or "Mobile Device"
     log.info("Received Lock-Screen Action from %s: %s", device_name, action)
 
-    if action == "AJNETWEB_UNLOCK_1":
-        unlock_from_ha(1, "Mobile Lock-Screen Action")
-    elif action == "AJNETWEB_UNLOCK_2":
-        unlock_from_ha(2, "Mobile Lock-Screen Action")
+    if action in ("AJNETWEB_UNLOCK_1", "AJNETWEB_UNLOCK_2"):
+        unlock_from_ha(int(action[-1]), "Mobile Lock-Screen Action")
+        clear_ring_notification()
+
+
+def clear_ring_notification():
+    """The door is open: take the (sticky) visitor notification off every phone."""
+    sup_token = os.environ.get("SUPERVISOR_TOKEN")
+    if not sup_token:
+        return
+    import urllib.request
+    for srv in get_active_mobile_app_notifiers():
+        try:
+            req = urllib.request.Request(
+                f"http://supervisor/core/api/services/notify/{srv}",
+                data=json.dumps({"message": "clear_notification", "data": {"tag": "ajnetweb_doorbell"}}).encode(),
+                headers={"Authorization": f"Bearer {sup_token}", "Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(req, timeout=5).read()
+        except Exception as e:  # noqa: BLE001 - best effort
+            log.debug("clear notification on %s: %s", srv, e)
 
 
 # ---------------------------------------------------------------- Credential & Guest Key Management
